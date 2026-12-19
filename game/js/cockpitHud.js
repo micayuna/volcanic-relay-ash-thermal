@@ -48,15 +48,19 @@ VR.drawGaruda = (ctx, x, y, s) => {
 // ---- chase-view bush plane (rear three-quarter, pilot visible) ----------
 VR.drawChasePlane = (ctx, W, H, s, t) => {
   const buffet = s.buffet ? Math.sin(t * 46) * 3.2 : 0;
-  const cx = W * (s.mode === 'debrief' ? 0.29 : 0.415), cy = H * 0.66 + buffet - s.pitch * 1.1;
-  const u = Math.min(W, H) / 100; // unit
+  const cx = W * (s.mode === 'debrief' ? 0.27 : 0.40), cy = H * 0.64 + buffet - s.pitch * 1.1;
+  const u = Math.min(W, H) / 100 * 1.3; // unit — plane is the hero subject
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(VR.rad(s.roll) * 0.82);
   // contact shadow hint far below is skipped in chase; prop blur first
-  ctx.save(); ctx.translate(24 * u, -7 * u);
-  ctx.strokeStyle = 'rgba(240,246,252,0.35)'; ctx.lineWidth = 0.55 * u;
-  ctx.beginPath(); ctx.ellipse(0, 0, 2.2 * u, 10.5 * u, 0.32, 0, 7); ctx.stroke();
-  ctx.strokeStyle = 'rgba(240,246,252,0.18)';
-  ctx.beginPath(); ctx.ellipse(0, 0, 3.4 * u, 11.5 * u, 0.32, 0, 7); ctx.stroke();
+  ctx.save(); ctx.translate(27.6 * u, -5.2 * u); ctx.rotate(0.32);
+  ctx.fillStyle = 'rgba(220,235,248,0.20)';
+  ctx.beginPath(); ctx.ellipse(0, 0, 2.6 * u, 12.6 * u, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(240,246,252,0.75)'; ctx.lineWidth = 0.5 * u;
+  ctx.beginPath(); ctx.ellipse(0, 0, 2.6 * u, 12.6 * u, 0, 0, 7); ctx.stroke();
+  ctx.strokeStyle = 'rgba(30,45,66,0.85)'; ctx.lineWidth = 1.15 * u; ctx.lineCap = 'round';
+  const pa = t * 31 % 6.283;
+  for (const a of [pa, pa + 3.1416]) { ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.lineTo(Math.sin(a) * 1.9 * u, -Math.cos(a) * 11.8 * u); ctx.stroke(); }
   ctx.restore();
   const body = ctx.createLinearGradient(0, -14 * u, 0, 8 * u);
   body.addColorStop(0, '#FFFFFF'); body.addColorStop(0.55, '#E8EEF4'); body.addColorStop(1, '#9FB2C4');
@@ -79,7 +83,7 @@ VR.drawChasePlane = (ctx, W, H, s, t) => {
   ctx.quadraticCurveTo(-8 * u, 5.6 * u, -22 * u, 4.6 * u);
   ctx.quadraticCurveTo(-27 * u, 4 * u, -27 * u, 1.5 * u);
   ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(30,58,95,0.35)'; ctx.lineWidth = 0.22 * u; ctx.stroke();
+  ctx.strokeStyle = 'rgba(16,34,56,0.85)'; ctx.lineWidth = 0.42 * u; ctx.stroke();
   // orange cheat line + navy belly
   ctx.fillStyle = P.orange;
   ctx.beginPath();
@@ -99,11 +103,11 @@ VR.drawChasePlane = (ctx, W, H, s, t) => {
   ctx.lineTo(2 * u, -4.6 * u); ctx.quadraticCurveTo(-2.4 * u, -5.2 * u, -3 * u, -7.4 * u);
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#2E6B8A'; // pilot jacket/shoulders
-  ctx.beginPath(); ctx.ellipse(6.4 * u, -5.4 * u, 2.5 * u, 1.9 * u, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(6.4 * u, -5.1 * u, 3.1 * u, 2.3 * u, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#E8B48C'; // head
-  ctx.beginPath(); ctx.arc(6.6 * u, -8.1 * u, 1.65 * u, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(6.6 * u, -8.0 * u, 2.15 * u, 0, 7); ctx.fill();
   ctx.fillStyle = '#243447'; // headset + cap
-  ctx.beginPath(); ctx.arc(6.6 * u, -8.6 * u, 1.72 * u, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
+  ctx.beginPath(); ctx.arc(6.6 * u, -8.55 * u, 2.22 * u, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
   ctx.fillRect(4.9 * u, -8.7 * u, 0.85 * u, 1.7 * u);
   ctx.strokeStyle = '#243447'; ctx.lineWidth = 0.32 * u;
   ctx.beginPath(); ctx.moveTo(5.3 * u, -7.1 * u); ctx.quadraticCurveTo(7 * u, -6.5 * u, 8.2 * u, -7 * u); ctx.stroke();
@@ -120,7 +124,11 @@ VR.drawChasePlane = (ctx, W, H, s, t) => {
   ctx.beginPath();
   ctx.moveTo(3 * u, -8.8 * u); ctx.lineTo(-36 * u, -13.5 * u); ctx.lineTo(-37.5 * u, -9.6 * u);
   ctx.lineTo(-6 * u, -3.2 * u); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(30,58,95,0.4)'; ctx.lineWidth = 0.24 * u; ctx.stroke();
+  ctx.strokeStyle = 'rgba(16,34,56,0.8)'; ctx.lineWidth = 0.4 * u; ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,115,140,0.55)'; ctx.lineWidth = 0.2 * u;
+  for (const wx of [-30, -22, -14]) { ctx.beginPath();
+    ctx.moveTo(wx * u, (-12.2 + (wx + 36) * 0.14) * u);
+    ctx.lineTo((wx + 2.5) * u, (-7.6 + (wx + 36) * 0.14) * u); ctx.stroke(); }
   ctx.fillStyle = '#C9D6E2'; // flap surface
   ctx.beginPath();
   ctx.moveTo(-24 * u, -6.2 * u); ctx.lineTo(-6 * u, -3.2 * u);
@@ -158,6 +166,16 @@ VR.drawChasePlane = (ctx, W, H, s, t) => {
   ctx.lineTo(-16 * u, 3 * u); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#F4F6F8'; ctx.font = `800 ${2.5 * u}px ${MONO}`; ctx.textAlign = 'left';
   ctx.fillText('VR-19', -13.5 * u, 3.4 * u);
+  // engine cowl, spinner, intake, cabin door — nose reads as a plane nose
+  ctx.fillStyle = '#1E3A5F';
+  ctx.beginPath(); ctx.ellipse(26.2 * u, -5.2 * u, 2.5 * u, 3.5 * u, 0.25, 0, 7); ctx.fill();
+  ctx.fillStyle = '#F4F6F8';
+  ctx.beginPath(); ctx.ellipse(28 * u, -5.2 * u, 1.35 * u, 1.7 * u, 0.25, 0, 7); ctx.fill();
+  ctx.fillStyle = '#0E1B2C';
+  ctx.beginPath(); ctx.ellipse(24.6 * u, -2.6 * u, 1.7 * u, 1.05 * u, 0.3, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(16,34,56,0.65)'; ctx.lineWidth = 0.3 * u;
+  ctx.beginPath(); ctx.roundRect(0.5 * u, -5.6 * u, 8.6 * u, 8.2 * u, 1.1 * u); ctx.stroke();
+  ctx.beginPath(); ctx.arc(8.2 * u, -0.6 * u, 0.42 * u, 0, 7); ctx.stroke();
   // landing gear (legs + tundra tyres) or tucked belly
   if (s.gearDown) {
     ctx.strokeStyle = '#3C4C5E'; ctx.lineWidth = 0.85 * u;
