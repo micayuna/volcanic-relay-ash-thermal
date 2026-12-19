@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volcanic Relay: Ash &amp; Thermal — flight game</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1E3A5F; }
+  #game { display: block; touch-action: none; cursor: crosshair; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+<!-- Static offline game: every script below lives in game/js/, no build
+     step, no network request. Open this file in desktop Chrome and fly.
+     Controls: W/S pitch · A/D roll · Q/E yaw · Shift/Ctrl·Z throttle ·
+     F flaps · G gear · B brake · X ash purge · C camera · mouse drag steer,
+     wheel throttle, click cards. H = help, Esc = menu. -->
+<script src="js/hudTypes.js"></script>
+<script src="js/rounds.js"></script>
+<script src="js/worldBuilder.js"></script>
+<script src="js/flightPhysics.js"></script>
+<script src="js/inputController.js"></script>
+<script src="js/synthAudio.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/minimap.js"></script>
+<script src="js/cockpitHud.js"></script>
+<script src="js/stateMachine.js"></script>
+<script src="js/shotPresets.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
