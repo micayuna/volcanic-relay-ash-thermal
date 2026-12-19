@@ -11,8 +11,8 @@ VR.applyShot = (g, name) => {
   if (name.startsWith('01')) {           // chase: plane + pilot -> cyan ring
     g.startSortie(0, 0);
     Object.assign(g.s, {
-      x: 1120, y: 432, z: 1250, heading: 317, pitch: 2, roll: -7,
-      speedKt: 98, throttle: 0.74, fuel: 0.8, flaps: 0, gearDown: false,
+      x: 1480, y: 430, z: 1720, heading: 321, pitch: 2, roll: -6,
+      speedKt: 98, throttle: 0.74, fuel: 0.8, flaps: 0, gearDown: true,
       gateIdx: 0, gatesHit: 0, time: 34, vs: 1.8, camera: 'chase',
       msg: 'RING 1 · LAGOON GATE — THERMAL AHEAD ▲', msgT: 99
     });

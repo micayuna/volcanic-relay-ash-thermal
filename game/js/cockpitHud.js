@@ -48,8 +48,8 @@ VR.drawGaruda = (ctx, x, y, s) => {
 // ---- chase-view bush plane (rear three-quarter, pilot visible) ----------
 VR.drawChasePlane = (ctx, W, H, s, t) => {
   const buffet = s.buffet ? Math.sin(t * 46) * 3.2 : 0;
-  const cx = W * (s.mode === 'debrief' ? 0.27 : 0.40), cy = H * 0.64 + buffet - s.pitch * 1.1;
-  const u = Math.min(W, H) / 100 * 1.3; // unit — plane is the hero subject
+  const cx = W * (s.mode === 'debrief' ? 0.27 : s.phase === 'approach' ? 0.335 : 0.375), cy = H * 0.615 + buffet - s.pitch * 1.1;
+  const u = Math.min(W, H) / 100 * 1.34; // unit — plane is the hero subject
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(VR.rad(s.roll) * 0.82);
   // contact shadow hint far below is skipped in chase; prop blur first
   ctx.save(); ctx.translate(27.6 * u, -5.2 * u); ctx.rotate(0.32);
@@ -120,7 +120,9 @@ VR.drawChasePlane = (ctx, W, H, s, t) => {
   }
   // near (left) main wing over the fuselage, with flap deflection
   const flapDrop = s.flaps * 1.15 * u;
-  ctx.fillStyle = '#F4F8FB';
+  const wingG = ctx.createLinearGradient(0, -14 * u, 0, -2 * u);
+  wingG.addColorStop(0, '#FFFFFF'); wingG.addColorStop(0.6, '#E6EEF5'); wingG.addColorStop(1, '#A9BCD0');
+  ctx.fillStyle = wingG;
   ctx.beginPath();
   ctx.moveTo(3 * u, -8.8 * u); ctx.lineTo(-36 * u, -13.5 * u); ctx.lineTo(-37.5 * u, -9.6 * u);
   ctx.lineTo(-6 * u, -3.2 * u); ctx.closePath(); ctx.fill();

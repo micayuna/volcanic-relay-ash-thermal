@@ -39,7 +39,7 @@ VR.runwayLocal = (x, z) => {
 VR.buildWorld = seed => {
   const rnd = VR.rng(seed);
   const trees = [], houses = [], rocks = [], boats = [], clouds = [];
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 760; i++) {
     const a = rnd() * Math.PI * 2, r = 250 + rnd() * 2050;
     const x = Math.cos(a) * r, z = Math.sin(a) * r, h = VR.terrainH(x, z);
     if (h > 16 && h < 430 && Math.abs(VR.runwayLocal(x, z).side) > 90)
@@ -56,7 +56,7 @@ VR.buildWorld = seed => {
   }
   for (let i = 0; i < 9; i++)
     boats.push({ x: 500 + rnd() * 1500, z: 900 + rnd() * 1200, rot: rnd() * 6.3 });
-  for (let i = 0; i < 42; i++)
+  for (let i = 0; i < 64; i++)
     clouds.push({ x: (rnd() - 0.5) * 7000, y: 860 + rnd() * 520, z: (rnd() - 0.5) * 7000, s: 190 + rnd() * 300, tone: rnd() });
   return {
     trees, houses, rocks, boats, clouds,
@@ -139,12 +139,13 @@ const mix = (a, b, t) => {
 VR.mix = mix;
 
 function terrainColor(h, slope, n) {
-  if (h < 7) return mix(P.lagoonLight, P.lagoon, 0.3 + n * 0.45);        // lagoon shallows
+  if (h < -18) return mix('#0B4F86', P.lagoon, 0.35 + n * 0.4);           // deep sea
+  if (h < 7) return mix('#7FE7DC', '#12A5C4', 0.25 + n * 0.55);          // turquoise lagoon
   if (h < 17) return mix(P.sand, '#CBB87E', n);                          // beach
-  if (h < 300) return mix('#1E5238', P.vegLight, VR.clamp(n * 0.95 + slope * 0.35, 0, 1)); // jungle
+  if (h < 300) return mix('#123F2A', '#4FA866', VR.clamp(n * 1.05 + slope * 0.45, 0, 1)); // dense jungle
   if (h < 520) return mix('#4A5D43', P.ashEdge, (h - 300) / 220);        // ash scrub
   if (h < 760) return mix(P.ashEdge, P.ash, (h - 520) / 240);            // ash slopes
-  return mix(P.ash, P.basalt, VR.clamp((h - 760) / 160 + slope, 0, 1));  // basalt crown
+  return mix('#4A423E', '#171B21', VR.clamp((h - 700) / 180 + slope * 0.7, 0, 1)); // dark basalt crown
 }
 
 // ---- main scene render ---------------------------------------------------
@@ -173,7 +174,7 @@ VR.renderWorld = (ctx, W, H, cam, s, world, sortie) => {
     if (p && p.d < 5200) ctx.fillRect(p.x, p.y, Math.max(1, p.s * 9), 1.4);
   }
   // terrain mesh (heights + colours cached: the island never moves)
-  const N = 54, EXT = 2950, step = EXT * 2 / N, grid = [];
+  const N = 58, EXT = 2950, step = EXT * 2 / N, grid = [];
   if (!VR._terrainCache) {
     VR._terrainCache = [];
     for (let j = 0; j <= N; j++) {
@@ -206,7 +207,12 @@ VR.renderWorld = (ctx, W, H, cam, s, world, sortie) => {
       const n = ((i * 37 + j * 61) % 13) / 13;
       VR._quadCol[key] = terrainColor(hAvg, slope, n);
     }
-    quads.push({ pts: clipped, depth: Math.max(depth, 14), col: VR._quadCol[key] });
+    if (!VR._quadShade) VR._quadShade = {};
+    if (!VR._quadShade[key]) {
+      const shade = VR.clamp(((b.h + c.h) - (a.h + d.h)) / 260, -0.34, 0.34);
+      VR._quadShade[key] = shade > 0 ? mix(VR._quadCol[key], '#FFF3D6', shade) : mix(VR._quadCol[key], '#0B1E33', -shade);
+    }
+    quads.push({ pts: clipped, depth: Math.max(depth, 14), col: VR._quadShade[key] });
   }
   quads.sort((a, b) => b.depth - a.depth);
   for (const q of quads) {
@@ -219,6 +225,22 @@ VR.renderWorld = (ctx, W, H, cam, s, world, sortie) => {
   const objs = [];
   const add = (x, y, z, fn, maxD) => { const p = proj(x, y, z); if (p && p.d < (maxD || 6400)) objs.push({ p, fn }); };
 
+  // volcano gullies: dark radial ravines + lit ridges so the cone reads as rock
+  add(VR.VOLCANO.x, 620, VR.VOLCANO.z, () => {
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * Math.PI * 2 + 0.35;
+      ctx.beginPath(); let started = false;
+      for (let j = 0; j <= 8; j++) {
+        const f = j / 8, rr = 130 + f * 1180;
+        const x = VR.VOLCANO.x + Math.cos(a + Math.sin(f * 5 + i) * 0.05) * rr;
+        const z = VR.VOLCANO.z + Math.sin(a + Math.sin(f * 5 + i) * 0.05) * rr;
+        const p = proj(x, VR.terrainH(x, z) + 2.5, z); if (!p) continue;
+        started ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); started = true;
+      }
+      ctx.strokeStyle = i % 2 ? 'rgba(18,20,26,0.42)' : 'rgba(255,238,210,0.20)';
+      ctx.lineWidth = i % 2 ? 3.2 : 2; ctx.stroke();
+    }
+  });
   // lava ribbon down the volcano's south-east flank
   add(VR.VOLCANO.x + 260, 560, VR.VOLCANO.z + 420, () => {
     ctx.beginPath();
@@ -228,8 +250,9 @@ VR.renderWorld = (ctx, W, H, cam, s, world, sortie) => {
       if (!p) continue;
       i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
     }
-    ctx.strokeStyle = 'rgba(255,110,40,0.9)'; ctx.lineWidth = 5; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,190,80,0.95)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.shadowColor = '#FF7A1A'; ctx.shadowBlur = 18;
+    ctx.strokeStyle = 'rgba(255,90,20,0.92)'; ctx.lineWidth = 9; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,190,80,0.98)'; ctx.lineWidth = 3.6; ctx.stroke(); ctx.shadowBlur = 0;
   });
   // crater glow + ash plume (drifting puffs)
   add(VR.VOLCANO.x, 880, VR.VOLCANO.z, () => {
@@ -240,7 +263,7 @@ VR.renderWorld = (ctx, W, H, cam, s, world, sortie) => {
       const y = 850 + f * 620 + Math.sin(f * 12 + rnd() * 6) * 40;
       const z = VR.VOLCANO.z + f * 260 + (rnd() - 0.5) * 240 * f;
       const p = proj(x, y, z); if (!p) continue;
-      const r = Math.max(6, p.s * (60 + f * 300));
+      const r = Math.max(8, p.s * (90 + f * 430));
       const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, r);
       const dark = i % 3 === 0;
       g.addColorStop(0, dark ? 'rgba(58,53,59,0.55)' : 'rgba(240,238,235,0.62)');
@@ -252,22 +275,26 @@ VR.renderWorld = (ctx, W, H, cam, s, world, sortie) => {
   });
   // clouds
   for (const c of world.clouds) add(c.x, c.y, c.z, p => {
-    const r = p.s * c.s;
-    ctx.fillStyle = `rgba(255,255,255,${0.34 + c.tone * 0.3})`;
-    for (const [ox, oy, rr] of [[0, 0, 0.5], [-0.42, 0.1, 0.36], [0.44, 0.08, 0.4], [0.1, -0.22, 0.34]]) {
-      ctx.beginPath(); ctx.ellipse(p.x + ox * r, p.y + oy * r * 0.5, rr * r, rr * r * 0.46, 0, 0, 7); ctx.fill();
+    const r = p.s * c.s * 1.25;
+    // volumetric cumulus: shaded base puffs, bright lit crowns
+    for (const [ox, oy, rr, lit] of [[-0.48,0.10,0.34,0],[-0.2,0.02,0.42,0],[0.12,0.04,0.46,0],[0.46,0.12,0.34,0],[-0.3,-0.16,0.36,1],[0.02,-0.28,0.44,1],[0.34,-0.14,0.34,1],[0.05,-0.48,0.3,1]]) {
+      const gx = p.x + ox * r, gy = p.y + oy * r * 0.62, gr = Math.max(3, rr * r);
+      ctx.fillStyle = lit ? 'rgba(255,255,255,0.94)' : 'rgba(205,219,233,0.88)';
+      ctx.beginPath(); ctx.arc(gx, gy, gr, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.arc(gx - gr * 0.28, gy - gr * 0.34, gr * 0.52, 0, 7); ctx.fill();
     }
-    ctx.fillStyle = 'rgba(190,205,225,0.35)';
-    ctx.beginPath(); ctx.ellipse(p.x, p.y + r * 0.16, r * 0.46, r * 0.13, 0, 0, 7); ctx.fill();
   });
   // trees (jungle cones) + basalt rocks + boats
   for (const tr of world.trees) add(tr.x, tr.h, tr.z, p => {
     const w = Math.max(1.5, p.s * tr.s * 0.62), hh = Math.max(3, p.s * tr.s * 1.9);
-    ctx.fillStyle = tr.tone > 0.6 ? '#3E8A5C' : '#256B47';
-    ctx.beginPath(); ctx.moveTo(p.x, p.y - hh); ctx.lineTo(p.x - w, p.y); ctx.lineTo(p.x + w, p.y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.beginPath(); ctx.moveTo(p.x, p.y - hh); ctx.lineTo(p.x, p.y); ctx.lineTo(p.x + w, p.y); ctx.closePath(); ctx.fill();
-  }, 3400);
+    ctx.strokeStyle = '#4A3520'; ctx.lineWidth = Math.max(1, w * 0.16);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - hh * 0.45); ctx.stroke();
+    for (const [ox, oy, rr, col] of [[-0.42,-0.52,0.52,'#17452E'],[0.42,-0.52,0.52,'#1E5C3A'],[0,-0.78,0.62,'#2E7D4F'],[-0.16,-0.95,0.4,'#46A35E']]) {
+      ctx.fillStyle = tr.tone > 0.75 ? '#57B06B' : col;
+      ctx.beginPath(); ctx.arc(p.x + ox * w, p.y + oy * hh, Math.max(1.6, rr * w), 0, 7); ctx.fill();
+    }
+  }, 2500);
   for (const r of world.rocks) add(r.x, 0, r.z, p => {
     const w = Math.max(2, p.s * r.s), hh = Math.max(3, p.s * r.s * 0.85);
     ctx.fillStyle = P.basalt;
@@ -309,7 +336,7 @@ VR.renderWorld = (ctx, W, H, cam, s, world, sortie) => {
     ctx.fillStyle = 'rgba(255,240,180,0.20)';
     ctx.beginPath(); ctx.moveTo(p.x, p.y - hh - w * 0.25);
     ctx.lineTo(p.x + beam, p.y - hh - w * 1.5); ctx.lineTo(p.x + beam, p.y - hh + w * 0.9); ctx.closePath(); ctx.fill();
-    if (p.d < 2600) { ctx.fillStyle = P.text; ctx.font = `700 ${Math.max(9, p.s * 26)}px system-ui`;
+    if (p.d < 1500) { ctx.fillStyle = P.text; ctx.font = `700 ${Math.max(9, p.s * 26)}px system-ui`;
       ctx.textAlign = 'center'; ctx.fillText('LIGHTHOUSE', p.x, p.y + 14); }
   });
 
@@ -391,11 +418,11 @@ VR.renderWorld = (ctx, W, H, cam, s, world, sortie) => {
   let ashLabelled = false;
   for (const ac of world.ashClouds) add(ac.x, ac.y, ac.z, p => {
     const r = Math.max(14, p.s * ac.r * 0.8);
-    ctx.fillStyle = 'rgba(58,53,59,0.34)';
+    ctx.fillStyle = 'rgba(58,53,59,0.26)';
     for (const [ox, oy, rr] of [[0, 0, 0.62], [-0.5, 0.12, 0.44], [0.52, 0.1, 0.48], [0.05, -0.3, 0.42]]) {
       ctx.beginPath(); ctx.ellipse(p.x + ox * r, p.y + oy * r * 0.6, rr * r, rr * r * 0.52, 0, 0, 7); ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(122,106,99,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([9, 7]);
+    ctx.strokeStyle = 'rgba(122,106,99,0.55)'; ctx.lineWidth = 1.6; ctx.setLineDash([9, 7]);
     ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 0.94, r * 0.5, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     if (!ashLabelled && p.d > 700 && p.d < 3000) { ashLabelled = true; ctx.fillStyle = '#E8DDD5'; ctx.font = '800 12px system-ui'; ctx.textAlign = 'center';
       ctx.fillText('✦ ASH CLOUD', p.x, p.y - r * 0.56); }
