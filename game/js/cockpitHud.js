@@ -45,159 +45,155 @@ VR.drawGaruda = (ctx, x, y, s) => {
   ctx.restore();
 };
 
-// ---- chase-view bush plane (rear three-quarter, pilot visible) ----------
+// ---- chase-view plane: correct high-wing bush plane, rear-left 3/4 ----
+// Anatomy first (BOS): straight wing ON TOP of the cabin roof, V-struts
+// down to the lower fuselage, cabin windows under the wing, vertical fin +
+// horizontal stabiliser at the tail, taildragger gear. Composition is our
+// own diagonal (tail foreground lower-left, nose toward the ring) — not
+// the top-down example; that only set the clarity standard. Yellow/teal.
 VR.drawChasePlane = (ctx, W, H, s, t) => {
   const buffet = s.buffet ? Math.sin(t * 46) * 3.2 : 0;
-  const cx = W * (s.mode === 'debrief' ? 0.27 : s.phase === 'approach' ? 0.335 : 0.375), cy = H * 0.615 + buffet - s.pitch * 1.1;
-  const u = Math.min(W, H) / 100 * 1.34; // unit — plane is the hero subject
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(VR.rad(s.roll) * 0.82);
-  // contact shadow hint far below is skipped in chase; prop blur first
-  ctx.save(); ctx.translate(27.6 * u, -5.2 * u); ctx.rotate(0.32);
-  ctx.fillStyle = 'rgba(220,235,248,0.20)';
-  ctx.beginPath(); ctx.ellipse(0, 0, 2.6 * u, 12.6 * u, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(240,246,252,0.75)'; ctx.lineWidth = 0.5 * u;
-  ctx.beginPath(); ctx.ellipse(0, 0, 2.6 * u, 12.6 * u, 0, 0, 7); ctx.stroke();
-  ctx.strokeStyle = 'rgba(30,45,66,0.85)'; ctx.lineWidth = 1.15 * u; ctx.lineCap = 'round';
-  const pa = t * 31 % 6.283;
-  for (const a of [pa, pa + 3.1416]) { ctx.beginPath(); ctx.moveTo(0, 0);
-    ctx.lineTo(Math.sin(a) * 1.9 * u, -Math.cos(a) * 11.8 * u); ctx.stroke(); }
+  const cx = W * (s.mode === 'debrief' ? 0.40 : s.phase === 'approach' ? 0.44 : 0.435);
+  const cy = H * 0.53 + buffet - s.pitch * 1.1;
+  const u = Math.min(W, H) / 104;
+  const YEL = '#F6C90E', YEL2 = '#FFD94D', YELD = '#C99700', TEAL = '#0E7C86', NAVY = '#17324E';
+  const ink = 'rgba(20,32,48,0.92)';
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(VR.rad(s.roll) * 0.55);
+  const poly = (pts, fill, lw) => { ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p[0] * u, p[1] * u) : ctx.moveTo(p[0] * u, p[1] * u));
+    ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (lw) { ctx.strokeStyle = ink; ctx.lineWidth = lw * u; ctx.stroke(); } };
+  const line = (a, b, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw * u; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(a[0] * u, a[1] * u); ctx.lineTo(b[0] * u, b[1] * u); ctx.stroke(); };
+  const ell = (x, y, rx, ry, fill, lw, rot) => { ctx.beginPath();
+    ctx.ellipse(x * u, y * u, rx * u, ry * u, rot || 0, 0, 7);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (lw) { ctx.strokeStyle = ink; ctx.lineWidth = lw * u; ctx.stroke(); } };
+  // soft shadow under the aircraft
+  ctx.fillStyle = 'rgba(10,30,20,0.20)';
+  ctx.beginPath(); ctx.ellipse(-2 * u, 34 * u, 38 * u, 4 * u, -0.12, 0, 7); ctx.fill();
+
+  // FAR half of the horizontal stabiliser (behind tail cone)
+  poly([[-33, 13], [-49, 4], [-50, 9], [-35, 18]], YELD, 0.5);
+  poly([[-49, 4], [-50, 9], [-44, 11], [-43.5, 6.5]], TEAL);
+  // FAR wing strut (behind fuselage): wing underside -> lower longeron
+  line([-22, -19], [-4, 8], '#3C4C5E', 0.85);
+
+  // FUSELAGE: tail cone lower-left -> cabin -> engine cowl upper-right.
+  // One continuous tapered body; cabin is the widest part.
+  const bodyG = ctx.createLinearGradient(-10 * u, -16 * u, 6 * u, 16 * u);
+  bodyG.addColorStop(0, '#FFE985'); bodyG.addColorStop(0.55, YEL2); bodyG.addColorStop(1, YELD);
+  ctx.fillStyle = bodyG; ctx.beginPath();
+  ctx.moveTo(-38 * u, 12 * u);                                   // tail tip top
+  ctx.quadraticCurveTo(-24 * u, 2 * u, -12 * u, -6 * u);         // spine rising to cabin roof
+  ctx.quadraticCurveTo(2 * u, -13 * u, 16 * u, -16 * u);         // roof -> cowl top
+  ctx.quadraticCurveTo(30 * u, -19 * u, 34 * u, -15 * u);        // cowl nose top
+  ctx.quadraticCurveTo(35 * u, -8 * u, 28 * u, -3 * u);          // cowl front/belly
+  ctx.quadraticCurveTo(14 * u, 5 * u, 2 * u, 10 * u);            // cabin belly
+  ctx.quadraticCurveTo(-16 * u, 17 * u, -30 * u, 19 * u);        // underside to tail
+  ctx.quadraticCurveTo(-38 * u, 18 * u, -38 * u, 12 * u);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = 0.6 * u; ctx.stroke();
+  // teal cheatline along the flank + registration on rear fuselage
+  ctx.strokeStyle = TEAL; ctx.lineWidth = 1.6 * u; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-34 * u, 15 * u);
+  ctx.quadraticCurveTo(-10 * u, 8 * u, 24 * u, -5 * u); ctx.stroke();
+  ctx.save(); ctx.translate(-19.5 * u, 8 * u); ctx.rotate(-0.42);
+  ctx.fillStyle = NAVY; ctx.font = `800 ${3.4 * u}px ${MONO}`; ctx.textAlign = 'center';
+  ctx.fillText('VR-19', 0, 0); ctx.restore();
+  // cabin door outline (below the wing, where a door really is)
+  ctx.strokeStyle = 'rgba(20,32,48,0.5)'; ctx.lineWidth = 0.28 * u;
+  ctx.beginPath(); ctx.roundRect(-3 * u, -3 * u, 11 * u, 12 * u, 1.8 * u); ctx.stroke();
+
+  // VERTICAL FIN: upright, on top of the tail cone, rudder hinge line
+  poly([[-38, 13], [-37, -7], [-33, -11], [-27, -3], [-25, 8], [-30, 14]], YEL2, 0.55);
+  poly([[-37, -7], [-33, -11], [-30.5, -6], [-34.5, 0]], TEAL); // fin flash
+  line([-29.5, -4], [-28.5, 9], 'rgba(20,32,48,0.55)', 0.32);   // rudder hinge
+  VR.drawGaruda(ctx, -33 * u, 3.5 * u, u * 0.07);                // small emblem, fin only
+  // NEAR half of horizontal stabiliser, attached at fin base
+  poly([[-34, 16], [-17, 27], [-14, 23], [-28, 13]], YEL, 0.5);
+  poly([[-17, 27], [-14, 23], [-19, 20.5], [-21.5, 24]], TEAL);
+
+  // HIGH WING: one straight wing sitting ON the cabin roof, slight
+  // perspective diagonal, constant-ish chord, teal tips, nav lights.
+  const wingG = ctx.createLinearGradient(-42 * u, -30 * u, 40 * u, 8 * u);
+  wingG.addColorStop(0, YELD); wingG.addColorStop(0.45, YEL2); wingG.addColorStop(1, YEL);
+  ctx.fillStyle = wingG; ctx.beginPath();
+  ctx.moveTo(-44 * u, -27 * u);   // far tip leading edge
+  ctx.lineTo(38 * u, 1 * u);      // near tip leading edge (straight LE)
+  ctx.quadraticCurveTo(42 * u, 2.5 * u, 41 * u, 6 * u);
+  ctx.lineTo(-36 * u, -16 * u);   // trailing edge back to far tip
+  ctx.quadraticCurveTo(-45 * u, -20 * u, -44 * u, -27 * u);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = 0.6 * u; ctx.stroke();
+  poly([[-44, -27], [-35, -24], [-29, -15.5], [-36, -16]], TEAL); // far tip cap
+  poly([[29, -2.5], [38, 1], [41, 6], [32, 4.5]], TEAL);          // near tip cap
+  line([-30, -19.5], [30, 3.2], 'rgba(20,32,48,0.45)', 0.32);     // aileron/flap hinge
+  line([-8, -13.5], [-4, -8], 'rgba(20,32,48,0.45)', 0.3);        // flap/aileron split far
+  line([14, -6], [18, -0.5], 'rgba(20,32,48,0.45)', 0.3);         // split near
+  ell(10, -7.5, 1.15, 0.75, 'rgba(255,255,255,0.55)', 0.22, 0.35); // fuel cap
+  const flapDrop = s.flaps * 1.1; // flaps droop from trailing edge at root
+  poly([[-6, -8.5], [12, -3.5], [12, -2 + flapDrop], [-6, -7 + flapDrop]], 'rgba(201,151,0,0.95)', 0.25);
+  ctx.fillStyle = '#FF3B30'; ctx.shadowColor = '#FF3B30'; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(-43.5 * u, -23 * u, 0.85 * u, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2ECC71'; ctx.shadowColor = '#2ECC71';
+  ctx.beginPath(); ctx.arc(40.5 * u, 3.5 * u, 0.9 * u, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+
+  // CABIN WINDOWS under the wing: windshield + side window, pilot inside
+  poly([[9, -7], [17, -8.5], [15, -0.5], [8, 0]], '#1E4E79', 0.45);   // windshield
+  poly([[-7, -3.5], [6, -5.5], [7, 2], [-5, 3]], '#1E4E79', 0.45); // side window
+  poly([[10.5, -6.5], [14, -7.5], [10, -1], [8.5, -1]], 'rgba(190,230,250,0.55)'); // glint
+  ctx.fillStyle = '#5B7A94'; // pilot shoulders in side window
+  ctx.beginPath(); ctx.ellipse(1 * u, 1.8 * u, 3.6 * u, 1.9 * u, -0.25, 0, 7); ctx.fill();
+  ctx.fillStyle = '#E8B48C';
+  ctx.beginPath(); ctx.arc(2.2 * u, -1.8 * u, 2.5 * u, 0, 7); ctx.fill(); // head
+  ctx.fillStyle = '#3A2A1E';
+  ctx.beginPath(); ctx.ellipse(1.5 * u, -3.5 * u, 2.3 * u, 1.3 * u, -0.3, Math.PI, 7); ctx.fill();
+  ctx.fillStyle = '#243447'; // headset cup + mic boom
+  ctx.beginPath(); ctx.arc(1.1 * u, -1.8 * u, 1.15 * u, 0, 7); ctx.fill();
+  line([1.1, -1], [4.8, 0], '#243447', 0.38);
+  ell(-12, 1.5, 2.7, 1.9, '#1E4E79', 0.3, -0.45); // rear side window
+
+  // V-STRUTS: from wing underside down to lower fuselage (both sides)
+  line([20, 1], [7, 11], '#3C4C5E', 1.05);
+  line([13, -1], [7, 11], '#3C4C5E', 0.8);
+  line([-24, -17.5], [-6, 7], '#54687E', 0.7);
+
+  // cowl intake, exhaust, landing light
+  ell(29.5, -8, 2.2, 1.5, NAVY, 0.3, -0.4);
+  line([22, -1], [17, 3.5], '#5B4632', 0.6);
+  if (s.gearDown) { ctx.fillStyle = '#FFE9A8'; ctx.shadowColor = '#FFE9A8'; ctx.shadowBlur = 16;
+    ctx.beginPath(); ctx.arc(25 * u, -4 * u, 0.9 * u, 0, 7); ctx.fill(); ctx.shadowBlur = 0; }
+  // PROPELLER at the nose, disc perpendicular to fuselage axis, spinning
+  ctx.save(); ctx.translate(36 * u, -12 * u); ctx.rotate(-0.42);
+  ctx.fillStyle = 'rgba(225,238,250,0.15)';
+  ctx.beginPath(); ctx.ellipse(0, 0, 2.7 * u, 12.5 * u, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(245,250,255,0.65)'; ctx.lineWidth = 0.35 * u;
+  ctx.beginPath(); ctx.ellipse(0, 0, 2.7 * u, 12.5 * u, 0, 0, 7); ctx.stroke();
+  const pa = Math.cos(t * 31) * 2.1, pb = Math.sin(t * 31) * 11.5;
+  line([-pa, -pb], [pa, pb], 'rgba(28,40,58,0.88)', 0.85);
+  ell(-pa, -pb, 0.7, 1.6, 'rgba(28,40,58,0.9)');
+  ell(pa, pb, 0.7, 1.6, 'rgba(28,40,58,0.9)');
   ctx.restore();
-  const body = ctx.createLinearGradient(0, -14 * u, 0, 8 * u);
-  body.addColorStop(0, '#FFFFFF'); body.addColorStop(0.55, '#E8EEF4'); body.addColorStop(1, '#9FB2C4');
-  // far (right) wing behind fuselage
-  ctx.fillStyle = '#DCE6EF';
-  ctx.beginPath();
-  ctx.moveTo(2 * u, -9 * u); ctx.lineTo(38 * u, -3.2 * u); ctx.lineTo(39.5 * u, 0.2 * u);
-  ctx.lineTo(4 * u, -3.4 * u); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#1E3A5F';
-  ctx.beginPath(); ctx.moveTo(34.6 * u, -3.9 * u); ctx.lineTo(38 * u, -3.2 * u);
-  ctx.lineTo(39.5 * u, 0.2 * u); ctx.lineTo(36.2 * u, -0.4 * u); ctx.closePath(); ctx.fill();
-  // fuselage
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.moveTo(-27 * u, 1.5 * u);
-  ctx.quadraticCurveTo(-16 * u, -5 * u, -4 * u, -7.6 * u);
-  ctx.quadraticCurveTo(10 * u, -9.6 * u, 20 * u, -8.6 * u);
-  ctx.quadraticCurveTo(27 * u, -7.6 * u, 27.5 * u, -3.6 * u);
-  ctx.quadraticCurveTo(24 * u, 1.6 * u, 12 * u, 3.4 * u);
-  ctx.quadraticCurveTo(-8 * u, 5.6 * u, -22 * u, 4.6 * u);
-  ctx.quadraticCurveTo(-27 * u, 4 * u, -27 * u, 1.5 * u);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(16,34,56,0.85)'; ctx.lineWidth = 0.42 * u; ctx.stroke();
-  // orange cheat line + navy belly
-  ctx.fillStyle = P.orange;
-  ctx.beginPath();
-  ctx.moveTo(-26 * u, 2.6 * u); ctx.quadraticCurveTo(0, -0.6 * u, 26.8 * u, -4.6 * u);
-  ctx.lineTo(26.4 * u, -2.2 * u); ctx.quadraticCurveTo(0, 2.2 * u, -25 * u, 4.4 * u);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#1E3A5F';
-  ctx.beginPath();
-  ctx.moveTo(-25 * u, 4.4 * u); ctx.quadraticCurveTo(0, 2.2 * u, 26.4 * u, -2.2 * u);
-  ctx.quadraticCurveTo(20 * u, 2.6 * u, 8 * u, 4.4 * u);
-  ctx.quadraticCurveTo(-12 * u, 6 * u, -22 * u, 5 * u); ctx.closePath(); ctx.fill();
-  // cabin windows + pilot (head, headset, shoulders) in the canopy
-  ctx.fillStyle = '#17324E';
-  ctx.beginPath();
-  ctx.moveTo(-3 * u, -7.4 * u); ctx.quadraticCurveTo(3 * u, -10.6 * u, 10 * u, -9.8 * u);
-  ctx.quadraticCurveTo(14 * u, -9.2 * u, 14.6 * u, -6.4 * u);
-  ctx.lineTo(2 * u, -4.6 * u); ctx.quadraticCurveTo(-2.4 * u, -5.2 * u, -3 * u, -7.4 * u);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#2E6B8A'; // pilot jacket/shoulders
-  ctx.beginPath(); ctx.ellipse(6.4 * u, -5.1 * u, 3.1 * u, 2.3 * u, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#E8B48C'; // head
-  ctx.beginPath(); ctx.arc(6.6 * u, -8.0 * u, 2.15 * u, 0, 7); ctx.fill();
-  ctx.fillStyle = '#243447'; // headset + cap
-  ctx.beginPath(); ctx.arc(6.6 * u, -8.55 * u, 2.22 * u, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
-  ctx.fillRect(4.9 * u, -8.7 * u, 0.85 * u, 1.7 * u);
-  ctx.strokeStyle = '#243447'; ctx.lineWidth = 0.32 * u;
-  ctx.beginPath(); ctx.moveTo(5.3 * u, -7.1 * u); ctx.quadraticCurveTo(7 * u, -6.5 * u, 8.2 * u, -7 * u); ctx.stroke();
-  ctx.fillStyle = 'rgba(190,230,250,0.5)'; // canopy glint
-  ctx.beginPath(); ctx.moveTo(9 * u, -9.8 * u); ctx.lineTo(13.8 * u, -8.8 * u);
-  ctx.lineTo(11 * u, -5.6 * u); ctx.lineTo(7.6 * u, -6.2 * u); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#17324E'; // rear windows
-  for (const wx of [-8.5, -13.5]) {
-    ctx.beginPath(); ctx.roundRect(wx * u, -6.4 * u, 3.6 * u, 2.7 * u, 0.9 * u); ctx.fill();
-  }
-  // near (left) main wing over the fuselage, with flap deflection
-  const flapDrop = s.flaps * 1.15 * u;
-  const wingG = ctx.createLinearGradient(0, -14 * u, 0, -2 * u);
-  wingG.addColorStop(0, '#FFFFFF'); wingG.addColorStop(0.6, '#E6EEF5'); wingG.addColorStop(1, '#A9BCD0');
-  ctx.fillStyle = wingG;
-  ctx.beginPath();
-  ctx.moveTo(3 * u, -8.8 * u); ctx.lineTo(-36 * u, -13.5 * u); ctx.lineTo(-37.5 * u, -9.6 * u);
-  ctx.lineTo(-6 * u, -3.2 * u); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(16,34,56,0.8)'; ctx.lineWidth = 0.4 * u; ctx.stroke();
-  ctx.strokeStyle = 'rgba(90,115,140,0.55)'; ctx.lineWidth = 0.2 * u;
-  for (const wx of [-30, -22, -14]) { ctx.beginPath();
-    ctx.moveTo(wx * u, (-12.2 + (wx + 36) * 0.14) * u);
-    ctx.lineTo((wx + 2.5) * u, (-7.6 + (wx + 36) * 0.14) * u); ctx.stroke(); }
-  ctx.fillStyle = '#C9D6E2'; // flap surface
-  ctx.beginPath();
-  ctx.moveTo(-24 * u, -6.2 * u); ctx.lineTo(-6 * u, -3.2 * u);
-  ctx.lineTo(-6 * u, -3.2 * u + flapDrop); ctx.lineTo(-24 * u, -6.2 * u + flapDrop);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#D93A2B'; // wingtip + red nav light
-  ctx.beginPath(); ctx.moveTo(-36 * u, -13.5 * u); ctx.lineTo(-32.6 * u, -13 * u);
-  ctx.lineTo(-33.6 * u, -9.9 * u); ctx.lineTo(-37.5 * u, -9.6 * u); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#FF3B30'; ctx.shadowColor = '#FF3B30'; ctx.shadowBlur = 14;
-  ctx.beginPath(); ctx.arc(-37 * u, -11.6 * u, 0.62 * u, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-  ctx.fillStyle = '#2ECC71'; ctx.shadowColor = '#2ECC71'; ctx.shadowBlur = 12;
-  ctx.beginPath(); ctx.arc(39 * u, -1.4 * u, 0.58 * u, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-  // wing strut
-  ctx.strokeStyle = '#5B7186'; ctx.lineWidth = 0.5 * u;
-  ctx.beginPath(); ctx.moveTo(-15 * u, -6.4 * u); ctx.lineTo(-2 * u, 3.6 * u); ctx.stroke();
-  // tail: navy fin, orange flash, SMALL gold Garuda emblem, stabiliser
-  ctx.fillStyle = '#1E3A5F';
-  ctx.beginPath();
-  ctx.moveTo(-27 * u, 3 * u); ctx.quadraticCurveTo(-27.5 * u, -9 * u, -23.5 * u, -15.5 * u);
-  ctx.quadraticCurveTo(-19.5 * u, -16.4 * u, -17.8 * u, -13 * u);
-  ctx.quadraticCurveTo(-16.5 * u, -6 * u, -15 * u, 0.5 * u);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = P.orange;
-  ctx.beginPath();
-  ctx.moveTo(-26.6 * u, 0.5 * u); ctx.quadraticCurveTo(-22 * u, -7 * u, -19 * u, -12.6 * u);
-  ctx.lineTo(-17.6 * u, -11 * u); ctx.quadraticCurveTo(-20.4 * u, -4 * u, -23 * u, 1.6 * u);
-  ctx.closePath(); ctx.fill();
-  VR.drawGaruda(ctx, -22.2 * u, -8.6 * u, u * 0.085); // emblem: tail only, small
-  ctx.fillStyle = '#E8EEF4';
-  ctx.beginPath();
-  ctx.moveTo(-20 * u, 2.4 * u); ctx.lineTo(-34 * u, 5.6 * u); ctx.lineTo(-34.6 * u, 8.4 * u);
-  ctx.lineTo(-19 * u, 5.4 * u); ctx.closePath(); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-18 * u, 4.6 * u); ctx.lineTo(-8 * u, 9.8 * u); ctx.lineTo(-6.4 * u, 7.6 * u);
-  ctx.lineTo(-16 * u, 3 * u); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#F4F6F8'; ctx.font = `800 ${2.5 * u}px ${MONO}`; ctx.textAlign = 'left';
-  ctx.fillText('VR-19', -13.5 * u, 3.4 * u);
-  // engine cowl, spinner, intake, cabin door — nose reads as a plane nose
-  ctx.fillStyle = '#1E3A5F';
-  ctx.beginPath(); ctx.ellipse(26.2 * u, -5.2 * u, 2.5 * u, 3.5 * u, 0.25, 0, 7); ctx.fill();
-  ctx.fillStyle = '#F4F6F8';
-  ctx.beginPath(); ctx.ellipse(28 * u, -5.2 * u, 1.35 * u, 1.7 * u, 0.25, 0, 7); ctx.fill();
-  ctx.fillStyle = '#0E1B2C';
-  ctx.beginPath(); ctx.ellipse(24.6 * u, -2.6 * u, 1.7 * u, 1.05 * u, 0.3, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(16,34,56,0.65)'; ctx.lineWidth = 0.3 * u;
-  ctx.beginPath(); ctx.roundRect(0.5 * u, -5.6 * u, 8.6 * u, 8.2 * u, 1.1 * u); ctx.stroke();
-  ctx.beginPath(); ctx.arc(8.2 * u, -0.6 * u, 0.42 * u, 0, 7); ctx.stroke();
-  // landing gear (legs + tundra tyres) or tucked belly
+  ell(35.5, -12, 2.1, 1.5, '#F4F6F8', 0.3, -0.42); // spinner
+
+  // TAILDRAGGER GEAR: two main legs under cabin + small tail wheel
   if (s.gearDown) {
-    ctx.strokeStyle = '#3C4C5E'; ctx.lineWidth = 0.85 * u;
-    ctx.beginPath(); ctx.moveTo(6 * u, 3.6 * u); ctx.lineTo(3.4 * u, 10.6 * u); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(15 * u, 2.6 * u); ctx.lineTo(16.5 * u, 9.4 * u); ctx.stroke();
-    for (const [wx, wy, wr] of [[3.2, 12, 2.5], [16.8, 10.8, 2.1]]) {
-      ctx.fillStyle = '#161C24'; ctx.beginPath(); ctx.arc(wx * u, wy * u, wr * u, 0, 7); ctx.fill();
-      ctx.fillStyle = '#8FA4B8'; ctx.beginPath(); ctx.arc(wx * u, wy * u, wr * 0.42 * u, 0, 7); ctx.fill();
-    }
-    ctx.fillStyle = '#FFE9A8'; ctx.shadowColor = '#FFE9A8'; ctx.shadowBlur = 16;
-    ctx.beginPath(); ctx.arc(20 * u, 0.5 * u, 0.8 * u, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    line([9, 9], [14, 22], '#3C4C5E', 1.2);
+    line([1, 11], [14, 22], '#3C4C5E', 0.8);
+    line([-3, 12], [1, 24], '#3C4C5E', 1.1);
+    ell(15, 26, 3.5, 4.5, '#10161F', 0.45);
+    ell(15, 23, 3.1, 1.3, TEAL, 0.35);
+    ell(15, 27.2, 1.35, 1.65, '#C7D3E0', 0.25);
+    ell(2, 28, 3.1, 4, '#10161F', 0.45);
+    ell(2, 25.3, 2.7, 1.15, TEAL, 0.35);
+    ell(2, 29.1, 1.15, 1.45, '#C7D3E0', 0.25);
+    line([-35, 19], [-36, 25], '#3C4C5E', 0.7);
+    ell(-36, 27, 1.5, 1.9, '#141A22', 0.35);
   }
-  if (s.purgeT > 0) { // ash purge exhaust puff
-    ctx.fillStyle = 'rgba(122,106,99,0.55)';
-    for (let i = 0; i < 7; i++) {
-      ctx.beginPath();
-      ctx.arc((24 + i * 2.6) * u, (2 + Math.sin(t * 9 + i) * 1.4) * u, (1.6 + i * 0.55) * u, 0, 7);
-      ctx.fill();
-    }
-  }
+  if (s.purgeT > 0) { ctx.fillStyle = 'rgba(122,106,99,0.55)';
+    for (let i = 0; i < 7; i++) { ctx.beginPath();
+      ctx.arc((-40 - i * 2.4) * u, (16 + i * 1.3 + Math.sin(t * 9 + i)) * u, (1.6 + i * 0.55) * u, 0, 7); ctx.fill(); } }
   ctx.restore();
 };
 
@@ -418,8 +414,8 @@ VR.drawHUD = (ctx, W, H, s, tel, sortie, round, input, t) => {
   if (s.msgT > 0 && s.msg) {
     ctx.font = `800 17px ${FONT}`;
     const mw = ctx.measureText(s.msg).width + 44;
-    glass(ctx, W / 2 - mw / 2, H - 222, mw, 40, 12);
-    label(ctx, s.msg, W / 2, H - 196, 17, P.text, 'center');
+    glass(ctx, W / 2 - mw / 2, H - 158, mw, 40, 12);
+    label(ctx, s.msg, W / 2, H - 132, 17, P.text, 'center');
   }
   // input-device chips + camera/pause state
   ['KEYS', 'MOUSE', 'WHEEL'].forEach((d, i) => {
