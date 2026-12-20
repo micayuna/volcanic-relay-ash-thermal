@@ -15,7 +15,7 @@ const VR = window.VR, P = VR.PAL;
 const rad = VR.rad, clamp = VR.clamp;
 let renderer, scene, camera, composer, bloomPass, sun, hemi;
 let quality = 'med', ready = false, W = 1280, H = 720;
-let plane, prop, propDisc, gearGroup, flapL, flapR, ailL, ailR, elevator, rudder;
+let plane, prop, propDisc, propRim, gearGroup, flapL, flapR, ailL, ailR, elevator, rudder;
 let headGroup, scarfSegs = [], yoke3d, canopyGlass, strobe, beaconLight, landingLight;
 let gateGroup = null, gateMeshes = [], gateLabel = null, gateSortieId = '';
 let papiMats = [], windsock, lighthouseBeam, plume, plumeSeeds = [];
@@ -86,15 +86,17 @@ function wingMesh(span, chordRoot, chordTip, thick, material) {
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }
-function makeLabel(text, color = '#BFF6FF') {
+function makeLabel(text, color = '#BFF6FF', front = false) {
   const c = document.createElement('canvas'); c.width = 384; c.height = 84;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sprite.scale.set(230, 50, 1);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: !front }));
+  sprite.scale.set(230, 50, 1); sprite.renderOrder = front ? 20 : 5;
   const set = txt => {
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 384, 84);
-    ctx.font = '800 34px system-ui'; ctx.textAlign = 'center';
+    ctx.textAlign = 'center';
+    let fs = 34; ctx.font = `800 ${fs}px system-ui`;
+    while (ctx.measureText(txt).width > 330 && fs > 19) { fs -= 2; ctx.font = `800 ${fs}px system-ui`; }
     const w = Math.min(372, ctx.measureText(txt).width + 44);
     ctx.fillStyle = 'rgba(8,22,36,0.82)';
     ctx.beginPath(); ctx.roundRect(192 - w / 2, 14, w, 56, 28); ctx.fill();
@@ -116,10 +118,10 @@ function init(canvasGl, world, sortie) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xDCE8F2, 1900, 7800);
+  scene.fog = new THREE.Fog(0xA9D6F0, 2600, 9800);
   camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.4, 17000);
   camera.rotation.order = 'YXZ';
-  hemi = new THREE.HemisphereLight(0xBFE0F5, 0x33503C, 0.72);
+  hemi = new THREE.HemisphereLight(0xBFE0F5, 0x3E6B4A, 0.88);
   scene.add(hemi);
   sun = new THREE.DirectionalLight(0xFFF0D0, 3.0);
   sun.castShadow = true;
@@ -157,8 +159,11 @@ function createSky() {
     fragmentShader: `varying vec3 vDir; uniform vec3 sunDir;
       void main(){
         float h = clamp(vDir.y, -0.12, 1.0);
-        vec3 col = mix(vec3(0.86,0.91,0.95), vec3(0.24,0.49,0.69), smoothstep(0.0,0.32,h));
-        col = mix(col, vec3(0.10,0.20,0.36), smoothstep(0.30,0.85,h));
+        // authored sRGB (#79C7F2 horizon -> #2F7FC4 -> #1E3A5F zenith), pre-linearised:
+        // OutputPass applies ACES + linear->sRGB, raw sRGB values washed out pale grey-blue
+        vec3 col = mix(vec3(0.475,0.780,0.949), vec3(0.184,0.498,0.769), smoothstep(-0.02,0.14,h));
+        col = mix(col, vec3(0.118,0.227,0.373), smoothstep(0.10,0.42,h));
+        col = pow(col, vec3(2.2));
         float s = max(dot(normalize(vDir), sunDir), 0.0);
         col += vec3(1.0,0.88,0.62) * (pow(s, 350.0) * 1.6 + pow(s, 24.0) * 0.28);
         gl_FragColor = vec4(col, 1.0);
@@ -175,9 +180,9 @@ function terrainColor(h, x, z, slope) {
   else if (h < 3) c.set('#63D8D2').lerp(new THREE.Color('#17A8C8'), clamp((3 - h) / 19, 0, 1));
   else if (h < 17) c.set('#D9C48C').lerp(new THREE.Color('#A8B06B'), clamp((h - 3) / 14, 0, 1) * (0.4 + n * 0.6));
   else if (h < 300) {
-    if (n > 0.86) c.set('#5E8A46').lerp(new THREE.Color('#7FA653'), n);
-    else c.set('#124A2E').lerp(new THREE.Color('#3E8F57'), clamp(n * 0.9 + slope * 0.4, 0, 1));
-  } else if (h < 430) c.set('#4A5D43').lerp(new THREE.Color(P.ashEdge), clamp((h - 300) / 130, 0, 1));
+    if (n > 0.86) c.set('#6FA843').lerp(new THREE.Color('#93C04E'), n);
+    else c.set('#1B6B3A').lerp(new THREE.Color('#43A85C'), clamp(n * 0.9 + slope * 0.4, 0, 1));
+  } else if (h < 430) c.set('#55784A').lerp(new THREE.Color(P.ashEdge), clamp((h - 300) / 130, 0, 1));
   else if (h < 680) c.set(P.ashEdge).lerp(new THREE.Color('#453D40'), clamp((h - 430) / 250, 0, 1));
   else c.set('#332E33').lerp(new THREE.Color('#14181F'), clamp((h - 640) / 200 + slope * 0.5, 0, 1));
   // radial gullies carved into the cone by colour: dark ravine / lit ridge
@@ -208,10 +213,10 @@ function createWorld(world) {
     vertexColors: true, roughness: 0.96, metalness: 0 }));
   terrain.receiveShadow = true; g.add(terrain);
   // sea + turquoise lagoon shallows
-  seaMat = std('#14608F', 0.16, 0.08); // opaque: transparent sea over terrain breaks depth in MSAA targets
+  seaMat = std('#0F6FA8', 0.16, 0.08); // opaque: transparent sea over terrain breaks depth in MSAA targets
   const sea = new THREE.Mesh(new THREE.CircleGeometry(11500, 48), seaMat);
   sea.rotation.x = -Math.PI / 2; sea.position.y = 0; sea.receiveShadow = true; g.add(sea);
-  lagoonMat = std('#2FB9D8', 0.22, 0.05, { transparent: true, opacity: 0.42 });
+  lagoonMat = std('#22C3E6', 0.22, 0.05, { transparent: true, opacity: 0.5 });
   const lagoon = new THREE.Mesh(new THREE.CircleGeometry(1180, 40), lagoonMat);
   lagoon.rotation.x = -Math.PI / 2; lagoon.position.set(980, 0.5, 1180); g.add(lagoon);
 
@@ -245,7 +250,7 @@ function createRunway(g) {
      std('#33383F'), std('#33383F'), std('#33383F')]);
   slab.position.y = 0.4; slab.receiveShadow = true; grp.add(slab);
   // grass shoulders + apron with cones, drums, crates
-  const shoulder = new THREE.Mesh(new THREE.PlaneGeometry(240, rw.len + 220), std('#4C7A4E', 1));
+  const shoulder = new THREE.Mesh(new THREE.PlaneGeometry(240, rw.len + 220), std('#57A04E', 1));
   shoulder.rotation.x = -Math.PI / 2; shoulder.position.y = 0.12; shoulder.receiveShadow = true; grp.add(shoulder);
   const apron = box(86, 0.8, 130, std('#565D66', 0.95), 74, 0.3, -120, grp);
   apron.receiveShadow = true;
@@ -360,23 +365,35 @@ function createVillage(g, world) {
 }
 function createVegetation(g, world) {
   const trees = world.trees, n = trees.length;
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.55, 1, 6), std('#4A3520', 1), n);
-  const canopies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
-    std('#FFFFFF', 0.95, 0, { flatShading: true }), n);
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.55, 1, 6), std('#5B4026', 1), n);
+  // two canopy shapes so the forest reads as trees, not dark balls:
+  // round broadleaf crowns + tall pine cones, bright varied greens
+  const isCone = i => i % 5 < 2;
+  const nCone = trees.filter((_, i) => isCone(i)).length;
+  const rounds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
+    std('#FFFFFF', 0.95, 0, { flatShading: true }), n - nCone);
+  const cones = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 2.1, 8),
+    std('#FFFFFF', 0.95, 0, { flatShading: true }), nCone);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  const greens = ['#175C39', '#1E6B3E', '#2E7D4F', '#124A2E', '#3E8F57', '#256B45'];
+  const greens = ['#1E7A3C', '#27A24B', '#3CB54A', '#177245', '#57B93E', '#2E9E5B', '#14663A'];
+  let ri = 0, ci = 0;
   trees.forEach((tr, i) => {
     e.set(0, tr.tone * 6.28, 0); q.setFromEuler(e);
-    m4.compose(V3(tr.x, tr.h + tr.s * 0.26, tr.z), q, V3(1.9, tr.s * 0.55, 1.9));
-    trunks.setMatrixAt(i, m4);
     const rl = VR.runwayLocal(tr.x, tr.z);
     const ts = (tr.h > 445 || (Math.abs(rl.side) < 175 && Math.abs(rl.along) < 470)) ? 0.001 : 1;
-    m4.compose(V3(tr.x, tr.h + tr.s * 0.86, tr.z), q, V3(tr.s * 0.74 * ts, tr.s * 0.82 * ts, tr.s * 0.74 * ts));
-    canopies.setMatrixAt(i, m4);
-    canopies.setColorAt(i, new THREE.Color(tr.tone > 0.97 ? '#E87AA0' : greens[i % greens.length]));
+    m4.compose(V3(tr.x, tr.h + tr.s * 0.26, tr.z), q, V3(1.9 * ts, tr.s * 0.55 * ts, 1.9 * ts));
+    trunks.setMatrixAt(i, m4);
+    const col = new THREE.Color(tr.tone > 0.995 ? '#E87AA0' : greens[i % greens.length]);
+    if (isCone(i)) {
+      m4.compose(V3(tr.x, tr.h + tr.s * 0.95, tr.z), q, V3(tr.s * 0.40 * ts, tr.s * 0.62 * ts, tr.s * 0.40 * ts));
+      cones.setMatrixAt(ci, m4); cones.setColorAt(ci++, col);
+    } else {
+      m4.compose(V3(tr.x, tr.h + tr.s * 0.82, tr.z), q, V3(tr.s * 0.54 * ts, tr.s * 0.62 * ts, tr.s * 0.54 * ts));
+      rounds.setMatrixAt(ri, m4); rounds.setColorAt(ri++, col);
+    }
   });
-  canopies.receiveShadow = true; // instanced canopy shadow pass costs more than it shows
-  g.add(trunks, canopies);
+  rounds.receiveShadow = cones.receiveShadow = true;
+  g.add(trunks, rounds, cones);
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0),
     std('#3A4048', 0.95, 0, { flatShading: true }), world.rocks.length);
   world.rocks.forEach((r, i) => {
@@ -410,10 +427,10 @@ function createVolcanoDressing(g) {
     const f = i / 16;
     lavaPts.push([VR.VOLCANO.x + 90 + f * 640 + Math.sin(f * 9) * 70, VR.VOLCANO.z + 120 + f * 780]);
   }
-  g.add(ribbon(lavaPts, 13, emis('#FF5A14', 2.4), 2.6));
-  g.add(ribbon(lavaPts, 5.5, emis('#FFBE50', 3.0), 3.4));
+  g.add(ribbon(lavaPts, 13, emis('#D93A06', 1.0), 2.6));
+  g.add(ribbon(lavaPts, 2.6, emis('#FF6A0A', 0.85), 3.4));
   const craterY = VR.terrainH(VR.VOLCANO.x, VR.VOLCANO.z);
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(105, 28), emis('#FF6A1E', 2.8));
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(105, 28), emis('#F2540A', 1.5));
   pool.rotation.x = -Math.PI / 2; pool.position.set(VR.VOLCANO.x, craterY + 4, VR.VOLCANO.z);
   g.add(pool);
   // river from the foothills to the lagoon
@@ -465,19 +482,19 @@ function createSkyObjects(g, world) {
 function createThermalsAndAsh(g, world) {
   thermalPts = [];
   for (const th of world.thermals) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(th.r * 0.46, th.r * 0.58, th.top, 24, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xFFB703, transparent: true, opacity: 0.02,
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(th.r * 0.30, th.r * 0.38, th.top, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xFFB703, transparent: true, opacity: 0.011,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     col.position.set(th.x, th.top / 2, th.z); g.add(col);
     // amber spiral ribbon winding up the column
     const helix = [];
     for (let i = 0; i <= 90; i++) {
       const f = i / 90, a = f * Math.PI * 7;
-      helix.push(V3(th.x + Math.cos(a) * th.r * 0.55, 26 + f * (th.top - 40), th.z + Math.sin(a) * th.r * 0.55));
+      helix.push(V3(th.x + Math.cos(a) * th.r * 0.38, 26 + f * (th.top - 40), th.z + Math.sin(a) * th.r * 0.38));
     }
     const spiral = new THREE.Mesh(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix), 140, 0.8, 6),
-      emis('#FFB703', 1.5, { transparent: true, opacity: 0.3 }));
+      emis('#FFB703', 1.2, { transparent: true, opacity: 0.22 }));
     g.add(spiral);
     const label = makeLabel('▲▲ THERMAL +', '#FFD98A');
     label.sprite.scale.set(132, 29, 1);
@@ -486,7 +503,7 @@ function createThermalsAndAsh(g, world) {
     // rising spark particles inside the column
     const count = 70, posArr = new Float32Array(count * 3), seeds = [];
     const rnd = VR.rng(th.x | 0);
-    for (let i = 0; i < count; i++) seeds.push({ a: rnd() * 6.28, r: (0.25 + rnd() * 0.6) * th.r, f: rnd() });
+    for (let i = 0; i < count; i++) seeds.push({ a: rnd() * 6.28, r: (0.15 + rnd() * 0.42) * th.r, f: rnd() });
     const pg = new THREE.BufferGeometry();
     pg.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
     const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xFFCF6B, size: 7,
@@ -501,7 +518,7 @@ function createThermalsAndAsh(g, world) {
     ashPuffs.push({ x: ac.x + (rnd() - 0.5) * ac.r * 1.5, y: ac.y + (rnd() - 0.5) * 130,
       z: ac.z + (rnd() - 0.5) * ac.r * 1.1, s: ac.r * (0.3 + rnd() * 0.34), dark: rnd() });
   const ash = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.23, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.16, depthWrite: false }),
     ashPuffs.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
   ashPuffs.forEach((p, i) => {
@@ -551,12 +568,12 @@ function createGates(sortie) {
     gateGroup.add(grp);
     gateMeshes.push({ grp, ringMat, tickMat, ticks, halo, beacon, gate, i });
   });
-  gateLabel = makeLabel('', '#BFF6FF');
+  gateLabel = makeLabel('', '#BFF6FF', true);
   gateGroup.add(gateLabel.sprite);
 }
 
 // ---------------------------------------------------------- createPlayer -
-const YEL = () => std('#F6C90E', 0.38, 0.08);
+const YEL = () => std('#F6C90E', 0.38, 0.08, { emissive: '#7A5800', emissiveIntensity: 0.22 });
 const TEALM = () => std('#0E7C86', 0.45, 0.08);
 function latheSection(profile, phiStart, phiLength, material) {
   const pts = profile.map(([z, r]) => new THREE.Vector2(Math.max(r, 0.01), z));
@@ -724,7 +741,8 @@ function createPlayer() {
   tube([-0.27, 0.02, 0], [0.27, 0.02, 0], 0.04, dark, yoke3d);
   createPilot(plane);
   // high wing on the cabin roof, teal tips, flaps + ailerons hinged
-  const wing = wingMesh(13.6, 2.0, 1.55, 0.26, yellow);
+  const wingMat = std('#F6C90E', 0.38, 0.08, { emissive: '#8A6400', emissiveIntensity: 0.42 });
+  const wing = wingMesh(13.6, 2.0, 1.55, 0.26, wingMat);
   wing.position.set(0, 1.62, -1.05); plane.add(wing);
   for (const sx of [-1, 1]) {
     const tip = box(1.15, 0.2, 1.48, teal, sx * 6.28, 1.64, -1.05, plane);
@@ -737,7 +755,7 @@ function createPlayer() {
   }
   const hinge = (x, w, chord) => {
     const grp = new THREE.Group(); grp.position.set(x, 1.6, -0.14); plane.add(grp);
-    box(w, 0.09, chord, yellow, 0, 0, chord / 2, grp);
+    box(w, 0.09, chord, wingMat, 0, 0, chord / 2, grp);
     return grp;
   };
   flapL = hinge(-1.55, 2.5, 0.46); flapR = hinge(1.55, 2.5, 0.46);
@@ -801,7 +819,7 @@ function createPlayer() {
   plane.add(spinner);
   prop = new THREE.Group(); prop.position.set(0, 0, -4.82); plane.add(prop);
   for (const sy of [-1, 1]) {
-    const blade = box(0.32, 1.95, 0.09, std('#243447', 0.55), 0, sy * 1.08, 0, prop);
+    const blade = box(0.24, 1.95, 0.09, std('#33465E', 0.55), 0, sy * 1.08, 0, prop);
     blade.rotation.y = 0.42;
     box(0.33, 0.38, 0.1, yellow, 0, sy * 1.9, 0, prop).rotation.y = 0.42;
   }
@@ -809,9 +827,9 @@ function createPlayer() {
     new THREE.MeshBasicMaterial({ color: 0xEAF2FA, transparent: true, opacity: 0.1,
       depthWrite: false, side: THREE.DoubleSide }));
   propDisc.position.set(0, 0, -4.86); propDisc.renderOrder = 4; plane.add(propDisc);
-  const discRim = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.02, 6, 48),
+  propRim = new THREE.Mesh(new THREE.TorusGeometry(2.12, 0.02, 6, 48),
     new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.16, depthWrite: false }));
-  discRim.position.copy(propDisc.position); plane.add(discRim);
+  propRim.position.copy(propDisc.position); plane.add(propRim);
   // taildragger gear: sprung legs, wheel pants, tail wheel (retracts as one)
   gearGroup = new THREE.Group(); plane.add(gearGroup);
   for (const sx of [-1, 1]) {
@@ -849,7 +867,9 @@ function update(s, cam, sortie, t, dt, inp) {
   // propeller, control surfaces, gear, scarf, lights — all delta-time driven
   propAngle += dt * (3 + s.throttle * 58) * (s.speedKt > 2 || s.throttle > 0.03 ? 1 : 0.12);
   prop.rotation.z = propAngle;
-  propDisc.material.opacity = 0.015 + s.throttle * 0.05;
+  const inCockpit = s.camera === 'cockpit' && s.mode === 'flying';
+  propDisc.material.opacity = inCockpit ? 0.05 + s.throttle * 0.1 : 0.012 + s.throttle * 0.03;
+  propRim.material.opacity = inCockpit ? 0.34 : 0.1;
   const rollIn = inp ? inp.roll : 0, pitchIn = inp ? inp.pitch : 0, yawIn = inp ? inp.yaw : 0;
   ailL.rotation.x = -rollIn * 0.42; ailR.rotation.x = rollIn * 0.42;
   flapL.rotation.x = flapR.rotation.x = s.flaps * 0.34;
@@ -882,7 +902,7 @@ function update(s, cam, sortie, t, dt, inp) {
     gm.ticks.rotation.z = t * (active ? 0.55 : 0.18);
     gm.ticks.visible = !done;
     gm.halo.material.opacity = active ? 0.16 + Math.sin(t * 4.2) * 0.05 : 0.05;
-    gm.beacon.material.opacity = active ? 0.075 : 0.02;
+    gm.beacon.material.opacity = active ? 0.045 : 0.012;
     const pulse = active ? 1 + Math.sin(t * 4.2) * 0.012 : 1;
     gm.grp.scale.set(pulse, pulse, pulse);
   }
@@ -900,7 +920,7 @@ function update(s, cam, sortie, t, dt, inp) {
       gateLabel.sprite.visible = true;
       const lw = clamp(dist * 0.17, 64, 168);
       gateLabel.sprite.scale.set(lw, lw / 4.57, 1);
-      gateLabel.sprite.position.set(gate.x, gate.y - gate.r - 36, gate.z);
+      gateLabel.sprite.position.set(gate.x, gate.y - gate.r - 54, gate.z);
     } else gateLabel.sprite.visible = false;
   }
   // PAPI lamps + windsock follow the physics state
@@ -959,16 +979,17 @@ function updateCamera(s, cam, t) {
   const cockpit = s.camera === 'cockpit' && s.mode === 'flying';
   headGroup.visible = !cockpit;
   canopyGlass.visible = !cockpit;
-  propDisc.visible = !cockpit;
+  propDisc.visible = true; // cockpit sees the blur disc ahead of the cowl
+  prop.visible = !cockpit; // blades blur out in cockpit: disc + rim only, no black slab
   const aspect = W / Math.max(H, 1);
   camera.aspect = aspect;
   camera.fov = VR.deg(2 * Math.atan(Math.tan(cam.fov / 2) / aspect));
   camera.updateProjectionMatrix();
   if (cockpit) {
     plane.updateMatrixWorld();
-    camera.position.copy(plane.localToWorld(V3(-0.4, 1.24, -0.95)));
+    camera.position.copy(plane.localToWorld(V3(-0.4, 1.44, -1.85)));
     camera.quaternion.copy(plane.quaternion);
-    camera.rotateX(-0.09); // eyes over the glareshield, nose + prop in frame
+    camera.rotateX(-0.08); // eyes over the cowl: nose low, prop disc + ring in frame
     return;
   }
   if (s.mode === 'menu' || s.mode === 'briefing' || s.mode === 'debrief') {
@@ -976,14 +997,14 @@ function updateCamera(s, cam, t) {
     // debrief camera sits north-east of the parked plane (lagoon behind
     // the camera, runway + volcano as backdrop); menu/briefing orbit slowly
     const base = s.mode === 'debrief' ? 0.85 : rad(s.heading) + 2.55 + t * 0.055;
-    const dist = s.mode === 'debrief' ? 19.5 : 20;
-    camera.position.set(s.x + Math.sin(base) * dist, s.y + 5.2, s.z - Math.cos(base) * dist);
-    camera.lookAt(s.x - (s.mode === 'debrief' ? 5.5 : 0), s.y + 0.9, s.z - (s.mode === 'debrief' ? 5.5 : 0));
+    const dist = s.mode === 'debrief' ? 25 : 20;
+    camera.position.set(s.x + Math.sin(base) * dist, s.y + (s.mode === 'debrief' ? 4.4 : 5.2), s.z - Math.cos(base) * dist);
+    camera.lookAt(s.x - (s.mode === 'debrief' ? 3.4 : 0), s.y + 0.9, s.z - (s.mode === 'debrief' ? 3.4 : 0));
     return;
   }
   camera.position.set(cam.x, cam.y, cam.z);
   const h = rad(s.heading);
-  camera.lookAt(s.x + Math.sin(h) * 19, s.y + 2.2, s.z - Math.cos(h) * 19);
+  camera.lookAt(s.x + Math.sin(h) * 16, s.y + 2.0, s.z - Math.cos(h) * 16);
   camera.rotateZ(rad(cam.roll) * 0.5);
 }
 // ------------------------------------------------------- quality / resize -

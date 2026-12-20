@@ -80,7 +80,7 @@ VR.buildWorld = seed => {
 // diagonal with the ring, runway or volcano ahead of it — never centred
 // under the HUD. fov is horizontal radians; scene3d converts per aspect.
 VR.makeCam = (s, cockpit, t) => {
-  const back = cockpit ? 0 : 25, up = cockpit ? 1.6 : 5.0, side = cockpit ? 0 : 7.0;
+  const back = cockpit ? 0 : 20, up = cockpit ? 1.6 : 4.4, side = cockpit ? 0 : 6.0;
   const h = VR.rad(s.heading);
   const fovKick = cockpit ? 0 : VR.clamp((s.speedKt - 105) * 0.0016, 0, 0.09);
   return {
