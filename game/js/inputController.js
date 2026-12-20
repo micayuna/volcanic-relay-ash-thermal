@@ -57,8 +57,7 @@ VR.createInput = (canvas, actions) => {
     mark('MOUSE');
   });
   canvas.addEventListener('pointerup', e => {
-    input.dragging = false;
-    input.mouseSteer = { x: 0, y: 0 };
+    input.dragging = false; // mouseSteer eases back to centre in sample()
     if ((input.moved || 0) < 7) { input.click = pos(e); actions.click(input.click); }
   });
   canvas.addEventListener('wheel', e => {
@@ -66,22 +65,32 @@ VR.createInput = (canvas, actions) => {
     input.wheelDelta += e.deltaY < 0 ? 0.045 : -0.045; // scroll up = more power
   }, { passive: false });
 
-  // Fold devices into one flight input each physics tick.
+  // Fold devices into one flight input each physics tick, smoothed:
+  // controls attack fast and release gently, mouse steer self-centres
+  // with easing instead of snapping — no jerky steps (v4 smoothness).
+  input.smooth = { pitch: 0, roll: 0, yaw: 0 };
   input.sample = dt => {
     const k = input.keys;
-    const pitch = (k.has('w') || k.has('ArrowUp') ? 1 : 0)
-                - (k.has('s') || k.has('ArrowDown') ? 1 : 0) + input.mouseSteer.y;
-    const roll = (k.has('d') || k.has('ArrowRight') ? 1 : 0)
-               - (k.has('a') || k.has('ArrowLeft') ? 1 : 0) + input.mouseSteer.x;
-    const yaw = (k.has('e') ? 1 : 0) - (k.has('q') ? 1 : 0);
+    if (!input.dragging) {
+      const ease = Math.exp(-dt * 7);
+      input.mouseSteer.x *= ease; input.mouseSteer.y *= ease;
+    }
+    const target = {
+      pitch: VR.clamp((k.has('w') || k.has('ArrowUp') ? 1 : 0)
+                - (k.has('s') || k.has('ArrowDown') ? 1 : 0) + input.mouseSteer.y, -1, 1),
+      roll: VR.clamp((k.has('d') || k.has('ArrowRight') ? 1 : 0)
+               - (k.has('a') || k.has('ArrowLeft') ? 1 : 0) + input.mouseSteer.x, -1, 1),
+      yaw: (k.has('e') ? 1 : 0) - (k.has('q') ? 1 : 0)
+    };
+    for (const axis of ['pitch', 'roll', 'yaw']) {
+      const rate = Math.abs(target[axis]) > Math.abs(input.smooth[axis]) ? 9 : 6;
+      input.smooth[axis] += (target[axis] - input.smooth[axis]) * (1 - Math.exp(-dt * rate));
+    }
     let throttleDelta = input.wheelDelta;
     input.wheelDelta = 0;
     if (k.has('Shift')) throttleDelta += dt * 0.55;
     if (k.has('Control') || k.has('z')) throttleDelta -= dt * 0.55;
-    return {
-      pitch: VR.clamp(pitch, -1, 1), roll: VR.clamp(roll, -1, 1), yaw,
-      throttleDelta, brake: k.has('b')
-    };
+    return { ...input.smooth, throttleDelta, brake: k.has('b') };
   };
   input.deviceLit = d => performance.now() - input.active[d] < 1600;
   return input;

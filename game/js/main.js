@@ -64,10 +64,12 @@ addEventListener('pointerdown', () => audio.init(), { once: true });
 addEventListener('keydown', () => audio.init(), { once: true });
 
 let last = performance.now(), acc = 0, simT = shot ? 12.5 : 0;
+let camSmooth = null, fpsEma = 60; // damped chase camera + fps meter (v4)
 const STEP = 1 / 120; // fixed timestep accumulator, render-rate independent
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (dt > 0) fpsEma += (1 / dt - fpsEma) * 0.05;
   if (!shot) simT += dt;
   const s = g.s;
   if (s.mode === 'flying' && !s.paused && !shot) {
@@ -93,7 +95,24 @@ function frame(now) {
   // ---- render -------------------------------------------------------------
   g.regions = [];
   const cockpit = s.camera === 'cockpit';
-  const cam = VR.makeCam(s, cockpit, simT);
+  const camTarget = VR.makeCam(s, cockpit, simT);
+  // Exponentially damped camera: heading/pitch/roll/position glide
+  // behind the aircraft instead of locking rigidly to it. Snaps only
+  // on teleport (sortie start / shot preset), never during flight.
+  if (!camSmooth || shot || Math.hypot(camTarget.x - camSmooth.x, camTarget.z - camSmooth.z) > 260) {
+    camSmooth = { ...camTarget };
+  } else {
+    const kp = 1 - Math.exp(-dt * 5.2), ka = 1 - Math.exp(-dt * 3.6);
+    camSmooth.x += (camTarget.x - camSmooth.x) * kp;
+    camSmooth.y += (camTarget.y - camSmooth.y) * kp;
+    camSmooth.z += (camTarget.z - camSmooth.z) * kp;
+    camSmooth.heading += VR.angDiff(camTarget.heading, camSmooth.heading) * ka;
+    camSmooth.pitch += (camTarget.pitch - camSmooth.pitch) * ka;
+    camSmooth.roll += (camTarget.roll - camSmooth.roll) * ka;
+    camSmooth.fov += (camTarget.fov - camSmooth.fov) * ka;
+    camSmooth.t = simT;
+  }
+  const cam = camSmooth;
   VR.renderWorld(ctx, W, H, cam, s, g.world, g.sortie);
   const tel = VR.makeTelemetry(s, VR.terrainH(s.x, s.z));
   if (s.mode !== 'menu' && s.mode !== 'briefing') {
@@ -118,4 +137,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Test/QA hook: lets the capture + logic tests drive the real game.
-window.__VR = { VR, g, actions, input, canvas };
+window.__VR = { VR, g, actions, input, canvas, fps: () => fpsEma };

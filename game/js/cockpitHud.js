@@ -53,9 +53,10 @@ VR.drawGaruda = (ctx, x, y, s) => {
 // the top-down example; that only set the clarity standard. Yellow/teal.
 VR.drawChasePlane = (ctx, W, H, s, t) => {
   const buffet = s.buffet ? Math.sin(t * 46) * 3.2 : 0;
-  const cx = W * (s.mode === 'debrief' ? 0.40 : s.phase === 'approach' ? 0.44 : 0.435);
-  const cy = H * 0.53 + buffet - s.pitch * 1.1;
-  const u = Math.min(W, H) / 104;
+  const bob = s.mode === 'debrief' ? 0 : Math.sin(t * 1.65) * 2.4; // gentle ride
+  const cx = W * (s.mode === 'debrief' ? 0.315 : 0.405);
+  const cy = H * (s.mode === 'debrief' ? 0.55 : 0.575) + buffet + bob - s.pitch * 1.1;
+  const u = Math.min(W, H) / (s.mode === 'debrief' ? 108 : 122);
   const YEL = '#F6C90E', YEL2 = '#FFD94D', YELD = '#C99700', TEAL = '#0E7C86', NAVY = '#17324E';
   const ink = 'rgba(20,32,48,0.92)';
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(VR.rad(s.roll) * 0.55);
@@ -229,7 +230,7 @@ VR.drawCockpit = (ctx, W, H, s, tel, t) => {
     ctx.fillStyle = '#0A0F16'; ctx.beginPath(); ctx.arc(gx, gy, r, 0, 7); ctx.fill();
     ctx.strokeStyle = '#43566B'; ctx.lineWidth = 2.4; ctx.stroke();
     draw(gx, gy, r);
-    label(ctx, title, gx, gy + r + 15, 10, P.label, 'center');
+    label(ctx, title, gx, gy + r + 13, 10, P.label, 'center');
   };
   const needle = (gx, gy, r, frac, col) => {
     const a = Math.PI * 0.75 + VR.clamp(frac, 0, 1) * Math.PI * 1.5;
@@ -322,25 +323,28 @@ VR.drawHUD = (ctx, W, H, s, tel, sortie, round, input, t) => {
   if (s.thermalLift > 0.4) label(ctx, `▲ THERMAL +${s.thermalLift.toFixed(1)} m/s`, 300, 66, 11.5, P.thermal);
   if (s.inAsh) label(ctx, '✦ IN ASH — X PURGE', 300, 84, 11.5, '#E8B48C');
 
-  // heading tape (top centre)
-  const hw = 380, hx = W / 2 - hw / 2;
+  // heading tape (top centre): tape clipped to its own lane, digital
+  // readout in a separate cell so numbers can never collide (v4 fix)
+  const hw = 360, hx = W / 2 - hw / 2, tapeCx = hx + 128;
   glass(ctx, hx, 14, hw, 56);
-  label(ctx, 'HEADING', W / 2, 32, 10.5, P.label, 'center');
-  ctx.save(); ctx.beginPath(); ctx.rect(hx + 8, 36, hw - 16, 30); ctx.clip();
-  for (let d = -60; d <= 60; d += 10) {
+  label(ctx, 'HEADING', tapeCx, 31, 10, P.label, 'center');
+  ctx.save(); ctx.beginPath(); ctx.rect(hx + 10, 34, 236, 32); ctx.clip();
+  for (let d = -50; d <= 50; d += 10) {
     const hd = VR.norm360(Math.round(tel.headingDeg / 10) * 10 + d);
-    const x = W / 2 + (d - (tel.headingDeg % 10)) * 3.1;
+    const x = tapeCx + (d - (tel.headingDeg % 10)) * 2.35;
     ctx.strokeStyle = P.label; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(x, 58); ctx.lineTo(x, hd % 30 === 0 ? 44 : 51); ctx.stroke();
-    if (hd % 30 === 0) {
+    ctx.beginPath(); ctx.moveTo(x, 62); ctx.lineTo(x, hd % 30 === 0 ? 50 : 56); ctx.stroke();
+    if (hd % 30 === 0 && x > hx + 24 && x < hx + 232) {
       const names = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
-      label(ctx, names[hd] || String(hd / 10), x, 42, 12, hd === 0 ? P.warning : P.text, 'center');
+      label(ctx, names[hd] || String(hd / 10), x, 47, 12, hd === 0 ? P.warning : P.text, 'center');
     }
   }
   ctx.restore();
   ctx.fillStyle = P.amber;
-  ctx.beginPath(); ctx.moveTo(W / 2, 70); ctx.lineTo(W / 2 - 7, 58); ctx.lineTo(W / 2 + 7, 58); ctx.closePath(); ctx.fill();
-  value(ctx, VR.fmt(tel.headingDeg) + '°', W / 2 + hw / 2 - 14, 58, 21, P.text, 'right');
+  ctx.beginPath(); ctx.moveTo(tapeCx, 70); ctx.lineTo(tapeCx - 7, 59); ctx.lineTo(tapeCx + 7, 59); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = P.glassBorder; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(hx + 256, 22); ctx.lineTo(hx + 256, 62); ctx.stroke();
+  value(ctx, VR.fmt(tel.headingDeg) + '°', hx + 308, 55, 26, P.text, 'center');
 
   // speed tape (left) with stall band
   glass(ctx, 16, H * 0.3, 118, 252);
@@ -405,26 +409,30 @@ VR.drawHUD = (ctx, W, H, s, tel, sortie, round, input, t) => {
   // warnings (shape icon + words, flashing)
   tel.activeWarnings.slice(0, 2).forEach((w, i) => {
     if (Math.floor(t * 2.6) % 2 && w === 'STALL') return;
-    const ww = 360, wx = W / 2 - ww / 2, wy = 84 + i * 40;
+    const ww = 360, wx = W / 2 - ww / 2, wy = 126 + i * 40;
     ctx.fillStyle = 'rgba(160,25,18,0.92)';
     ctx.beginPath(); ctx.roundRect(wx, wy, ww, 34, 10); ctx.fill();
     ctx.strokeStyle = '#FF8A80'; ctx.lineWidth = 1.6; ctx.stroke();
     label(ctx, VR.WARNING_META[w].icon + '  ' + VR.WARNING_META[w].text, W / 2, wy + 22, 14.5, '#FFF', 'center');
   });
-  if (s.msgT > 0 && s.msg) {
-    ctx.font = `800 17px ${FONT}`;
-    const mw = ctx.measureText(s.msg).width + 44;
-    glass(ctx, W / 2 - mw / 2, H - 158, mw, 40, 12);
-    label(ctx, s.msg, W / 2, H - 132, 17, P.text, 'center');
+  if (s.msgT > 0 && s.msg) { // objective pill under the heading tape:
+    // never over gauges, runway or ring (v4 fix for banner-over-gauge)
+    ctx.font = `800 15.5px ${FONT}`;
+    const mw = ctx.measureText(s.msg).width + 40;
+    ctx.fillStyle = 'rgba(10,26,38,0.88)';
+    ctx.beginPath(); ctx.roundRect(W / 2 - mw / 2, 78, mw, 34, 17); ctx.fill();
+    ctx.strokeStyle = P.gate; ctx.lineWidth = 1.6; ctx.stroke();
+    label(ctx, s.msg, W / 2, 100, 15.5, '#DFFBFF', 'center');
   }
   // input-device chips + camera/pause state
   ['KEYS', 'MOUSE', 'WHEEL'].forEach((d, i) => {
     const lit = input && input.deviceLit(d);
     ctx.fillStyle = lit ? P.gate : 'rgba(13,19,28,0.6)';
-    ctx.beginPath(); ctx.roundRect(W / 2 - 132 + i * 90, H - 42, 82, 26, 8); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(W / 2 - 132 + i * 90, H - 38, 82, 26, 8); ctx.fill();
     label(ctx, (d === 'KEYS' ? '⌨ ' : d === 'MOUSE' ? '🖱 ' : '⇅ ') + d,
-      W / 2 - 91 + i * 90, H - 24, 11.5, lit ? '#062A33' : P.label, 'center');
+      W / 2 - 91 + i * 90, H - 20, 11.5, lit ? '#062A33' : P.label, 'center');
   });
-  label(ctx, `${s.camera.toUpperCase()} CAM · C${s.paused ? ' · ❚❚ PAUSED (P)' : ''}${s.muted ? ' · MUTED (M)' : ''} · H HELP`,
-    W / 2, H - 52, 11, P.label, 'center');
+  if (s.camera !== 'cockpit') // in cockpit this lane is the gauge labels
+    label(ctx, `CHASE CAM · C${s.paused ? ' · ❚❚ PAUSED (P)' : ''}${s.muted ? ' · MUTED (M)' : ''} · H HELP`,
+      W / 2, H - 52, 11, P.label, 'center');
 };

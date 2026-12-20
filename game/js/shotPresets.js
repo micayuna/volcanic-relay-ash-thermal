@@ -11,16 +11,16 @@ VR.applyShot = (g, name) => {
   if (name.startsWith('01')) {           // chase: plane + pilot -> cyan ring
     g.startSortie(0, 0);
     Object.assign(g.s, {
-      x: 1480, y: 430, z: 1720, heading: 321, pitch: 2, roll: -6,
+      x: 1030, y: 452, z: 1126, heading: 321, pitch: 2, roll: -6,
       speedKt: 98, throttle: 0.74, fuel: 0.8, flaps: 0, gearDown: true,
       gateIdx: 0, gatesHit: 0, time: 34, vs: 1.8, camera: 'chase',
       msg: 'RING 1 · LAGOON GATE — THERMAL AHEAD ▲', msgT: 99
     });
   } else if (name.startsWith('02')) {    // chase approach: runway + PAPI
     g.startSortie(2, 3);
-    const p = VR.runwayPoint(-580, 20);
+    const p = VR.runwayPoint(-640, -175);
     Object.assign(g.s, {
-      x: p.x, y: 94, z: p.z, heading: 332, pitch: -3, roll: 5,
+      x: p.x, y: 108, z: p.z, heading: 340, pitch: -3, roll: 5,
       speedKt: 67, throttle: 0.38, fuel: 0.58, flaps: 2, gearDown: true,
       gateIdx: 2, gatesHit: 2, phase: 'approach', time: 142, vs: -1.9,
       camera: 'chase', msg: 'FINAL RWY 33 — PAPI 2W/2R · XWIND CRAB', msgT: 99
@@ -29,7 +29,7 @@ VR.applyShot = (g, name) => {
   } else if (name.startsWith('03')) {    // cockpit: live instruments
     g.startSortie(1, 2);
     Object.assign(g.s, {
-      x: 300, y: 640, z: 330, heading: 306, pitch: 3, roll: -9,
+      x: 146, y: 688, z: -8, heading: 306, pitch: 3, roll: -9,
       speedKt: 104, throttle: 0.82, fuel: 0.63, ashLoad: 0.42, flaps: 1,
       gearDown: false, gateIdx: 1, gatesHit: 1, time: 96, vs: 2.4,
       camera: 'cockpit', msg: 'ASH LOAD RISING — PURGE WITH X', msgT: 99

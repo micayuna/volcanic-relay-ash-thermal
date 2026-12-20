@@ -21,11 +21,18 @@ VR.drawMinimap = (ctx, x, y, size, s, sortie, world) => {
   ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, 7); ctx.clip();
   ctx.fillStyle = P.lagoon; ctx.fillRect(x, y, size, size);
   // island blob (sampled coastline from the same height field)
+  if (!VR._coastR) { // coastline sampled once, not 1,200 height calls/frame
+    VR._coastR = [];
+    for (let i = 0; i <= 44; i++) {
+      const a = i / 44 * Math.PI * 2;
+      let r = 2600;
+      while (r > 200 && VR.terrainH(Math.cos(a) * r, Math.sin(a) * r) < 6) r -= 90;
+      VR._coastR.push(r);
+    }
+  }
   ctx.fillStyle = P.veg; ctx.beginPath();
   for (let i = 0; i <= 44; i++) {
-    const a = i / 44 * Math.PI * 2;
-    let r = 2600;
-    while (r > 200 && VR.terrainH(Math.cos(a) * r, Math.sin(a) * r) < 6) r -= 90;
+    const a = i / 44 * Math.PI * 2, r = VR._coastR[i];
     const p = map(Math.cos(a) * r, Math.sin(a) * r);
     i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
   }
@@ -36,11 +43,10 @@ VR.drawMinimap = (ctx, x, y, size, s, sortie, world) => {
   const vol = map(VR.VOLCANO.x, VR.VOLCANO.z);
   ctx.fillStyle = P.ash; ctx.beginPath(); ctx.arc(vol.x, vol.y, size * 0.13, 0, 7); ctx.fill();
   ctx.fillStyle = '#FF7A33'; ctx.beginPath(); ctx.arc(vol.x, vol.y, size * 0.035, 0, 7); ctx.fill();
-  ctx.fillStyle = P.text; ctx.font = '700 9px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText('VOLCANO', vol.x, vol.y + size * 0.17);
+  ctx.textAlign = 'center'; // no VOLCANO caption: it collided with gate dots
   for (const ac of world.ashClouds) {
     const p = map(ac.x, ac.z);
-    ctx.fillStyle = 'rgba(58,53,59,0.55)'; ctx.beginPath();
+    ctx.fillStyle = 'rgba(58,53,59,0.34)'; ctx.beginPath();
     ctx.arc(p.x, p.y, size * ac.r / range, 0, 7); ctx.fill();
   }
   for (const th of world.thermals) {
@@ -53,8 +59,6 @@ VR.drawMinimap = (ctx, x, y, size, s, sortie, world) => {
   const r2 = map(...Object.values(VR.runwayPoint(320, 0)).slice(0, 2));
   ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(r1.x, r1.y); ctx.lineTo(r2.x, r2.y); ctx.stroke();
-  ctx.fillStyle = P.text; ctx.font = '800 10px system-ui';
-  ctx.fillText('33', r1.x, r1.y - 6);
   const lh = map(world.lighthouse.x, world.lighthouse.z);
   ctx.fillStyle = '#FFD98A'; ctx.beginPath(); ctx.arc(lh.x, lh.y, 4, 0, 7); ctx.fill();
   sortie.gates.forEach((g, i) => {
@@ -74,10 +78,16 @@ VR.drawMinimap = (ctx, x, y, size, s, sortie, world) => {
   ctx.lineTo(ap.x, ap.y + 4); ctx.lineTo(ap.x + 7, ap.y + 8); ctx.closePath();
   ctx.fill(); ctx.stroke();
   const north = { x: x + size / 2 + Math.sin(-h) * (size / 2 - 13), y: y + size / 2 - Math.cos(-h) * (size / 2 - 13) };
-  ctx.fillStyle = P.text; ctx.font = '800 12px system-ui'; ctx.fillText('N', north.x, north.y + 4);
+  ctx.fillStyle = 'rgba(10,22,34,0.82)'; ctx.beginPath(); ctx.arc(north.x, north.y, 9, 0, 7); ctx.fill();
+  ctx.fillStyle = '#FFD98A'; ctx.font = '800 11px system-ui'; ctx.fillText('N', north.x, north.y + 4);
   ctx.restore();
   ctx.strokeStyle = P.glassBorder; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, 7); ctx.stroke();
-  ctx.fillStyle = P.label; ctx.font = '700 10px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText(approach ? 'MAP · APPROACH ZOOM' : 'MAP · HEADING-UP', x + size / 2, y + size + 15);
+  // caption pill with its own backing so it stays readable over terrain
+  const cap = approach ? 'MAP · APPROACH ZOOM' : 'MAP · HEADING-UP';
+  ctx.font = '700 10px system-ui'; ctx.textAlign = 'center';
+  const cw = ctx.measureText(cap).width + 16;
+  ctx.fillStyle = 'rgba(10,22,34,0.78)';
+  ctx.beginPath(); ctx.roundRect(x + size / 2 - cw / 2, y + size + 5, cw, 18, 9); ctx.fill();
+  ctx.fillStyle = P.label; ctx.fillText(cap, x + size / 2, y + size + 18);
 };

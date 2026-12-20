@@ -103,7 +103,7 @@ VR.drawBriefing = (g, ctx, W, H) => {
 
 VR.drawDebrief = (g, ctx, W, H) => {
   const s = g.s, sc = s.score;
-  ctx.fillStyle = 'rgba(8,14,24,0.38)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(8,14,24,0.24)'; ctx.fillRect(0, 0, W, H);
   const pw = 560, px = W - pw - 44, py = 64;
   VR.glass(ctx, px, py, pw, H - 128, 20);
   VR.drawGaruda(ctx, px + 46, py + 46, 0.85);
