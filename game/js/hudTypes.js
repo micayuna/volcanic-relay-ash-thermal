@@ -13,7 +13,7 @@ VR.PAL = {
   runway: '#3E434B', runwayMark: '#F4F6F8', amber: '#E5A93C',
   gate: '#00E5FF', gateSoft: '#7DF9FF', thermal: '#FFB703',
   warning: '#FF3B30', safe: '#2ECC71', orange: '#F26430',
-  glass: 'rgba(13,19,28,0.72)', glassBorder: 'rgba(226,232,240,0.22)',
+  glass: 'rgba(13,19,28,0.62)', glassBorder: 'rgba(226,232,240,0.22)',
   text: '#F8FAFC', label: '#94A3B8'
 };
 

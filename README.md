@@ -4,9 +4,15 @@
 
 # Volcanic Relay: Ash & Thermal
 
-A complete offline flight game: pilot a bush plane on emergency relay runs
-over a volcanic island — thread cyan rings, ride amber thermals, purge ash
-from the intake, and land short on runway 33 in a gusty crosswind.
+A complete offline 3D flight game: pilot a built high-wing bush plane
+(yellow/teal, pilot with helmet, goggles and red scarf visible in the glass
+cabin) on emergency relay runs over a volcanic island — thread cyan rings,
+ride amber thermals, purge ash from the intake, and land short on runway
+33 in a gusty crosswind. Real-time Three.js scene (vendored minified under
+`game/vendor/` with its MIT licence): terrain from the physics height
+field, instanced jungle, village, lighthouse, lava ribbon, ash plume,
+ACES tone mapping, soft shadows, bloom + SMAA post pipeline with
+Low/Medium/High graphics tiers (V cycles, saved locally).
 
 **3 sorties** (Relay Ring + Thermal · Ash Courier + Purge · Short-Field
 Crosswind Landing), **4 blind-round weather configs**, chase + cockpit
@@ -27,7 +33,7 @@ node serve.ts   # then open http://localhost:8080
 ```
 
 Controls: W/S pitch · A/D roll · Q/E yaw · Shift/Ctrl·Z throttle ·
-F flaps · G gear · B brake · X ash purge · C camera · P pause · M mute ·
+F flaps · G gear · B brake · X ash purge · C camera · P pause · M mute · V graphics ·
 R retry · mouse drag steer · wheel throttle · click cards · Esc menu · H help.
 
 ## Hand in

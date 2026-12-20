@@ -11,7 +11,7 @@ VR.applyShot = (g, name) => {
   if (name.startsWith('01')) {           // chase: plane + pilot -> cyan ring
     g.startSortie(0, 0);
     Object.assign(g.s, {
-      x: 1030, y: 452, z: 1126, heading: 321, pitch: 2, roll: -6,
+      x: 1095, y: 448, z: 1195, heading: 319, pitch: 2, roll: -15,
       speedKt: 98, throttle: 0.74, fuel: 0.8, flaps: 0, gearDown: true,
       gateIdx: 0, gatesHit: 0, time: 34, vs: 1.8, camera: 'chase',
       msg: 'RING 1 · LAGOON GATE — THERMAL AHEAD ▲', msgT: 99
@@ -29,7 +29,7 @@ VR.applyShot = (g, name) => {
   } else if (name.startsWith('03')) {    // cockpit: live instruments
     g.startSortie(1, 2);
     Object.assign(g.s, {
-      x: 146, y: 688, z: -8, heading: 306, pitch: 3, roll: -9,
+      x: -761, y: 688, z: -27, heading: 41, pitch: 3, roll: -9,
       speedKt: 104, throttle: 0.82, fuel: 0.63, ashLoad: 0.42, flaps: 1,
       gearDown: false, gateIdx: 1, gatesHit: 1, time: 96, vs: 2.4,
       camera: 'cockpit', msg: 'ASH LOAD RISING — PURGE WITH X', msgT: 99

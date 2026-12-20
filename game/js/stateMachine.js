@@ -75,9 +75,19 @@ VR.drawMenu = (g, ctx, W, H) => {
     VR.hudLabel(ctx, r.note, bx + 92, py + 402, 10, i === g.roundIdx ? '#33475E' : P.label, 'center');
     g.regions.push({ x: bx, y: py + 366, w: 184, h: 44, action: 'round:' + i });
   });
-  button(g, ctx, px + 34, py + 428, 300, 50, '▶  FLY SORTIE ' + (g.sortieIdx + 1), 'fly', true);
-  button(g, ctx, px + 348, py + 428, 240, 50, 'CONTROLS (H)', 'help', false);
-  VR.hudLabel(ctx, 'Keyboard + mouse · works fully offline · best score saved locally', px + 610, py + 458, 12, P.label);
+  button(g, ctx, px + 34, py + 420, 300, 48, '▶  FLY SORTIE ' + (g.sortieIdx + 1), 'fly', true);
+  button(g, ctx, px + 348, py + 420, 240, 48, 'CONTROLS (H)', 'help', false);
+  // graphics quality tiers: Low (no composer/shadows) / Med / High (V cycles)
+  VR.hudLabel(ctx, 'GRAPHICS', px + 34, py + 500, 12, P.label);
+  ['low', 'med', 'high'].forEach((q, i) => {
+    const bx = px + 130 + i * 128, on = (g.quality || 'med') === q;
+    ctx.fillStyle = on ? P.gate : 'rgba(255,255,255,0.1)';
+    ctx.beginPath(); ctx.roundRect(bx, py + 482, 118, 36, 9); ctx.fill();
+    VR.hudLabel(ctx, q.toUpperCase() + (q === 'low' ? ' · FAST' : q === 'high' ? ' · ULTRA' : ''),
+      bx + 59, py + 505, 12, on ? '#062A33' : P.text, 'center');
+    g.regions.push({ x: bx, y: py + 482, w: 118, h: 36, action: 'quality:' + q });
+  });
+  VR.hudLabel(ctx, 'Keyboard + mouse · offline · best saved', px + 610, py + 450, 12, P.label);
 };
 
 VR.drawBriefing = (g, ctx, W, H) => {

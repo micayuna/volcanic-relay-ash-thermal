@@ -1,7 +1,7 @@
 // Volcanic Relay: Ash & Thermal — hand-in program (Node 22, standard library
 // only). The game is this directory's game/ folder: static files a desktop
-// browser loads offline (game/index.html + game/js/*.js, no build step, no
-// library, no network request). Three sorties (relay rings + thermals, ash
+// browser loads offline (game/index.html + game/js/*.js + Three.js vendored
+// minified under game/vendor/, no build step, no network request). Three sorties (relay rings + thermals, ash
 // courier + purge, short-field crosswind landing), chase + cockpit cameras,
 // full HUD (speed/altitude/heading tapes, stall band, PAPI, minimap,
 // warnings), keyboard + mouse, procedural WebAudio. This program copies

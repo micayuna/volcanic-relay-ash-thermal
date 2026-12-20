@@ -6,16 +6,25 @@
 <title>Volcanic Relay: Ash &amp; Thermal — flight game</title>
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1E3A5F; }
-  #game { display: block; touch-action: none; cursor: crosshair; }
+  #gl { position: fixed; inset: 0; display: block; }
+  #game { position: fixed; inset: 0; display: block; touch-action: none; cursor: crosshair; }
 </style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
 </head>
 <body>
+<canvas id="gl" width="1280" height="720"></canvas>
 <canvas id="game" width="1280" height="720"></canvas>
-<!-- Static offline game: every script below lives in game/js/, no build
-     step, no network request. Open this file in desktop Chrome and fly.
+<!-- Static offline game: the 3D scene (Three.js r170, vendored minified
+     under vendor/ with its MIT licence) renders on #gl; the HUD, menus and
+     instruments draw on the transparent #game canvas above it. Every script
+     lives in game/js/ or game/vendor/, no build step, no network request.
+     Open this file in desktop Chrome and fly.
      Controls: W/S pitch · A/D roll · Q/E yaw · Shift/Ctrl·Z throttle ·
-     F flaps · G gear · B brake · X ash purge · C camera · mouse drag steer,
-     wheel throttle, click cards. H = help, Esc = menu. -->
+     F flaps · G gear · B brake · X ash purge · C camera · P pause ·
+     M mute · V graphics quality · mouse drag steer, wheel throttle,
+     click cards. H = help, Esc = menu. -->
 <script src="js/hudTypes.js"></script>
 <script src="js/rounds.js"></script>
 <script src="js/worldBuilder.js"></script>
@@ -28,5 +37,6 @@
 <script src="js/stateMachine.js"></script>
 <script src="js/shotPresets.js"></script>
 <script src="js/main.js"></script>
+<script type="module" src="js/scene3d.js"></script>
 </body>
 </html>

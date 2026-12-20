@@ -8,7 +8,7 @@ import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
 const server = createServer(async (req, res) => {
   const rel = normalize(decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
   try {
@@ -34,7 +34,8 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', e => console.error('PAGE ERROR', e.message));
 for (const [name, query] of SHOTS) {
   await page.goto(base + query, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
+  await page.waitForFunction(() => window.__VR3DReady && window.__VR3DFrames >= 4, null, { timeout: 90000 });
+  await page.waitForTimeout(400);
   let quality = 90, buf;
   do {
     buf = await page.screenshot({ type: 'jpeg', quality });

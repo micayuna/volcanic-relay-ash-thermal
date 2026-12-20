@@ -1,18 +1,23 @@
 // main.js — boot, fixed-timestep loop, render dispatch, actions.
 // Boots straight into Sortie 1 chase view over the lagoon (frame 0 is the
-// cover shot: plane, cyan ring, volcano, runway, full HUD). 60 FPS target,
-// zero network requests, everything drawn from code.
+// cover shot: built 3D bush plane + pilot, cyan ring, volcano, runway,
+// slim HUD). scene3d.js renders the world on the WebGL canvas below; this
+// file draws HUD/menus on the transparent canvas above and owns input,
+// physics timing, quality tiers and the pause/menu/debrief flow.
 'use strict';
 var VR = window.VR;
 const canvas = document.getElementById('game');
+const glCanvas = document.getElementById('gl');
 const ctx = canvas.getContext('2d');
-let W = 1280, H = 720;
+let W = 1280, H = 720, viewScale = 1;
 function resize() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  glCanvas.style.width = W + 'px'; glCanvas.style.height = H + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (window.VR3D && VR3D.ready) VR3D.resize(W, H);
 }
 addEventListener('resize', resize); resize();
 
@@ -20,6 +25,13 @@ const g = VR.createGame();
 const audio = VR.createAudio();
 const params = new URLSearchParams(location.search);
 const shot = params.get('shot');
+// graphics quality: Low/Med/High, saved locally; screenshots force High
+g.quality = shot ? 'high' : (localStorage.getItem('vr-quality') || 'med');
+function setQuality(q) {
+  g.quality = ['low', 'med', 'high'].includes(q) ? q : 'med';
+  if (!shot) localStorage.setItem('vr-quality', g.quality);
+  if (window.VR3D && VR3D.ready) VR3D.setQuality(g.quality);
+}
 if (shot) VR.applyShot(g, shot);
 let stallBuzzT = 0;
 
@@ -38,6 +50,7 @@ const actions = {
   pause: () => { if (g.s.mode === 'flying') g.s.paused = !g.s.paused; },
   mute: () => { g.s.muted = !g.s.muted; audio.init(); audio.setMuted(g.s.muted); },
   help: () => { g.showHelp = !g.showHelp; },
+  quality: q => { setQuality(q || ['low', 'med', 'high'][(['low', 'med', 'high'].indexOf(g.quality) + 1) % 3]); audio.click(); },
   retry: () => { const cam = g.s.camera; g.startSortie(g.sortieIdx, g.roundIdx); g.s.camera = cam; },
   menu: () => { g.s.mode = g.s.mode === 'menu' ? 'flying' : 'menu'; g.showHelp = false; },
   sortie: i => { g.startSortie(i, g.roundIdx); g.s.mode = 'briefing'; },
@@ -45,8 +58,9 @@ const actions = {
     if (g.s.mode === 'briefing' || g.s.mode === 'menu') g.startSortie(g.sortieIdx, g.roundIdx);
     else if (g.s.mode === 'debrief') actions.retry();
   },
-  click: p => {
+  click: p0 => {
     audio.init();
+    const p = { x: p0.x / viewScale, y: p0.y / viewScale };
     const r = g.regions.find(r => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
     if (!r) return;
     const [kind, arg] = r.action.split(':');
@@ -54,8 +68,10 @@ const actions = {
     else if (kind === 'round') { g.roundIdx = Number(arg); g.round = VR.ROUNDS[g.roundIdx]; }
     else if (kind === 'fly') g.startSortie(g.sortieIdx, g.roundIdx);
     else if (kind === 'retry') actions.retry();
-    else if (kind === 'menu') { g.s.mode = 'menu'; }
+    else if (kind === 'menu') { g.s.mode = 'menu'; g.s.paused = false; }
     else if (kind === 'help') g.showHelp = !g.showHelp;
+    else if (kind === 'quality') { setQuality(arg); return; }
+    else if (kind === 'resume') g.s.paused = false;
     audio.click();
   }
 };
@@ -113,26 +129,53 @@ function frame(now) {
     camSmooth.t = simT;
   }
   const cam = camSmooth;
-  VR.renderWorld(ctx, W, H, cam, s, g.world, g.sortie);
+  // 3D world below (scene3d.js); sky-gradient fallback for the first
+  // frames before the module loads or if WebGL is unavailable.
+  if (window.VR3D && VR3D.ready) {
+    ctx.clearRect(0, 0, W, H); // HUD canvas is transparent over the 3D scene
+    if (VR3D.quality() !== g.quality) VR3D.setQuality(g.quality);
+    VR3D.update(s, cam, g.sortie, simT, Math.max(dt, 1 / 240), input.smooth);
+  } else {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, VR.PAL.sky); sky.addColorStop(0.6, VR.PAL.skyMid);
+    sky.addColorStop(1, VR.PAL.haze);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  }
+  // HUD/menus draw in a virtual >=1150x720 space scaled to fit, so panels
+  // and buttons can never overlap in portrait or landscape.
+  viewScale = Math.min(1, W / 1150, H / 720);
+  const VW = W / viewScale, VH = H / viewScale;
+  ctx.save(); ctx.scale(viewScale, viewScale);
   const tel = VR.makeTelemetry(s, VR.terrainH(s.x, s.z));
-  if (s.mode !== 'menu' && s.mode !== 'briefing') {
-    if (cockpit) VR.drawCockpit(ctx, W, H, s, tel, simT);
-    else VR.drawChasePlane(ctx, W, H, s, simT);
-  }
+  if (s.mode === 'flying' && cockpit) VR.drawCockpit(ctx, VW, VH, s, tel, simT);
   if (s.mode === 'flying') {
-    VR.drawHUD(ctx, W, H, s, tel, g.sortie, g.round, input, simT);
-    VR.drawMinimap(ctx, W - 196, 148, 180, s, g.sortie, g.world);
+    VR.drawHUD(ctx, VW, VH, s, tel, g.sortie, g.round, input, simT);
+    VR.drawMinimap(ctx, VW - 164, 124, 148, s, g.sortie, g.world);
   }
-  if (s.mode === 'menu') VR.drawMenu(g, ctx, W, H);
-  else if (s.mode === 'briefing') VR.drawBriefing(g, ctx, W, H);
-  else if (s.mode === 'debrief') VR.drawDebrief(g, ctx, W, H);
-  if (g.showHelp) VR.drawHelp(g, ctx, W, H);
+  if (s.mode === 'menu') VR.drawMenu(g, ctx, VW, VH);
+  else if (s.mode === 'briefing') VR.drawBriefing(g, ctx, VW, VH);
+  else if (s.mode === 'debrief') VR.drawDebrief(g, ctx, VW, VH);
+  if (g.showHelp) VR.drawHelp(g, ctx, VW, VH);
   if (s.paused && s.mode === 'flying') {
-    ctx.fillStyle = 'rgba(8,14,24,0.45)'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = VR.PAL.text; ctx.font = '900 44px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText('❚❚ PAUSED', W / 2, H / 2 - 8);
-    VR.hudLabel(ctx, 'P resume · R retry sortie · Esc menu', W / 2, H / 2 + 30, 16, VR.PAL.label, 'center');
+    ctx.fillStyle = 'rgba(8,14,24,0.5)'; ctx.fillRect(0, 0, VW, VH);
+    const pw = 460, px = VW / 2 - pw / 2, py = VH / 2 - 168;
+    VR.glass(ctx, px, py, pw, 336, 20);
+    ctx.fillStyle = VR.PAL.text; ctx.font = '900 40px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('❚❚ PAUSED', VW / 2, py + 58);
+    VR.uiButton(g, ctx, px + 40, py + 84, 180, 48, '▶ RESUME (P)', 'resume', true);
+    VR.uiButton(g, ctx, px + 240, py + 84, 180, 48, '↻ RETRY (R)', 'retry', false);
+    VR.uiButton(g, ctx, px + 40, py + 146, 180, 48, 'CONTROLS (H)', 'help', false);
+    VR.uiButton(g, ctx, px + 240, py + 146, 180, 48, 'MENU (Esc)', 'menu', false);
+    VR.hudLabel(ctx, 'GRAPHICS (V cycles)', px + 40, py + 232, 12, VR.PAL.label);
+    ['low', 'med', 'high'].forEach((q, i) => {
+      const bx = px + 40 + i * 132, on = g.quality === q;
+      ctx.fillStyle = on ? VR.PAL.gate : 'rgba(255,255,255,0.12)';
+      ctx.beginPath(); ctx.roundRect(bx, py + 246, 122, 42, 10); ctx.fill();
+      VR.hudLabel(ctx, q.toUpperCase(), bx + 61, py + 273, 14, on ? '#062A33' : VR.PAL.text, 'center');
+      g.regions.push({ x: bx, y: py + 246, w: 122, h: 42, action: 'quality:' + q });
+    });
   }
+  ctx.restore();
 }
 requestAnimationFrame(frame);
 

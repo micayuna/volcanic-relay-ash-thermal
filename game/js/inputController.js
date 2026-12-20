@@ -28,6 +28,7 @@ VR.createInput = (canvas, actions) => {
     else if (k === 'p') actions.pause();
     else if (k === 'm') actions.mute();
     else if (k === 'h') actions.help();
+    else if (k === 'v') actions.quality();
     else if (k === 'r') actions.retry();
     else if (k === 'Escape') actions.menu();
     else if (k === '1' || k === '2' || k === '3') actions.sortie(Number(k) - 1);
@@ -37,10 +38,10 @@ VR.createInput = (canvas, actions) => {
     input.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
   });
 
-  const pos = e => {
+  const pos = e => { // CSS pixels; main.js maps them into HUD space
     const r = canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * canvas.width / r.width,
-             y: (e.clientY - r.top) * canvas.height / r.height };
+    return { x: (e.clientX - r.left) * (r.width ? canvas.clientWidth / r.width : 1),
+             y: (e.clientY - r.top) * (r.height ? canvas.clientHeight / r.height : 1) };
   };
   canvas.addEventListener('pointerdown', e => {
     input.dragging = true; input.dragFrom = pos(e); input.moved = 0; mark('MOUSE');
@@ -103,5 +104,6 @@ VR.CONTROL_LINES = [
   ['X', 'Ash purge'], ['C', 'Camera chase / cockpit'],
   ['P', 'Pause'], ['M', 'Mute'], ['R', 'Retry sortie'],
   ['Mouse drag', 'Fine steer'], ['Mouse wheel', 'Throttle'],
-  ['Click', 'Cards & buttons'], ['Esc', 'Menu'], ['H', 'Help']
+  ['Click', 'Cards & buttons'], ['Esc', 'Menu'], ['H', 'Help'],
+  ['V', 'Graphics Low/Med/High']
 ];
